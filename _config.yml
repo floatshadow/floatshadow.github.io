@@ -218,6 +218,30 @@ kramdown:
   enable_coderay: false
 
 
+# AsciiDoc Processing (jekyll-asciidoc)
+asciidoc: {}
+asciidoctor:
+  base_dir: :docdir
+  safe: safe
+  requires:
+    - asciidoctor-bibtex
+  attributes:
+    - idseparator=-
+    - idprefix=
+    - source-highlighter=rouge
+    - rouge-css=class
+    - stem=latexmath@
+    - icons=font@
+    - sectanchors
+    - imagesdir=/images/blog@
+    - toc=auto@
+    - toc-title=目录@
+    - toclevels=3@
+    - bibtex-file=_bibliography/references.bib@
+    - bibtex-style=ieee@
+    - bibtex-order=appearance@
+
+
 # These settings control the types of collections used by the template
 collections:
   teaching:
@@ -241,12 +265,12 @@ defaults:
       path: ""
       type: posts
     values:
-      layout: single
-      author_profile: true
+      layout: post
+      author_profile: false
       read_time: true
-      comments: true
-      share: true
-      related: true
+      comments: false
+      share: false
+      related: false
   # _pages
   - scope:
       path: ""
@@ -298,7 +322,7 @@ sass:
 
 
 # Outputting
-permalink: /:categories/:title/
+permalink: /blog/:title/
 # paginate: 5 # amount of posts to show
 # paginate_path: /page:num/
 timezone: Etc/UTC # https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
@@ -306,6 +330,8 @@ timezone: Etc/UTC # https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 
 # Plugins
 plugins:
+  - jekyll-asciidoc
+  - asciidoctor-bibtex
   - jekyll-feed
   - jekyll-gist
   - jekyll-paginate

@@ -16,7 +16,9 @@ body {
   padding: $masthead-height 0 0;
   padding-bottom: 9em;
   font-family: $global-font-family;
-  line-height: 1.5;
+  line-height: 1.65;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
 
   &.overflow--hidden {
     /* when primary navigation is visible, the content in the background won't scroll */
@@ -96,14 +98,15 @@ abbr[data-original-title] {
 /* blockquotes */
 
 blockquote {
-  margin: 2em 1em 2em 0;
+  margin: 1.5em 1em 1.5em 0;
   padding-left: 1em;
   padding-right: 1em;
-  font-style: italic;
+  font-style: normal;
+  color: var(--global-text-color-light);
   border-left: 0.25em solid var(--global-border-color);
 
   cite {
-    font-style: italic;
+    font-style: normal;
 
     &:before {
       content: "\2014";
