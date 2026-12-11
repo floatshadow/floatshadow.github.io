@@ -6,13 +6,14 @@
 <script>
   window.MathJax = {
     loader: {
-      load: ['[tex]/bussproofs', '[tex]/mathtools', '[tex]/cancel', '[tex]/color']
+      load: ['[tex]/bussproofs', '[tex]/mathtools', '[tex]/cancel', '[tex]/color', '[tex]/html']
     },
     tex: {
-      packages: { '[+]': ['ams', 'bussproofs', 'mathtools', 'cancel', 'color'] },
+      packages: { '[+]': ['ams', 'bussproofs', 'mathtools', 'cancel', 'color', 'html'] },
       macros: {
         llbracket: '\\mathopen{[\\![}',
-        rrbracket: '\\mathclose{]\\!]}'
+        rrbracket: '\\mathclose{]\\!]}',
+        textsc: ['\\style{font-variant: small-caps; font-variant-caps: small-caps;}{\\text{#1}}', 1]
       },
       inlineMath: [['\\(', '\\)'], ['$', '$']],
       displayMath: [['\\[', '\\]'], ['$$', '$$']],

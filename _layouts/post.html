@@ -10,7 +10,7 @@ layout: default
   {% include page__hero.html %}
 {% endif %}
 
-<div id="main" class="blog-main{% if post_toc != "" %} blog-main--with-toc{% endif %}" role="main">
+<div id="main" class="blog-main" role="main">
   <article class="blog-post" itemscope itemtype="http://schema.org/CreativeWork">
     {% if page.title %}<meta itemprop="headline" content="{{ page.title | markdownify | strip_html | strip_newlines | escape_once }}">{% endif %}
     {% if page.excerpt %}<meta itemprop="description" content="{{ page.excerpt | strip_html | strip_newlines | escape_once }}">{% endif %}
@@ -46,20 +46,68 @@ layout: default
       {% include post_pagination.html %}
     </div>
   </article>
-
-  {% if post_toc != "" %}
-    <aside class="blog-toc" aria-label="Table of Contents">
-      {{ post_toc }}
-    </aside>
-  {% endif %}
 </div>
 
 {% if post_toc != "" %}
+<div class="blog-toc-shell" id="blog-toc-shell">
+  <button type="button" class="blog-toc-toggle" id="blog-toc-toggle" aria-expanded="false" aria-controls="blog-toc-panel" title="目录">
+    <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+    <span>目录</span>
+  </button>
+  <aside class="blog-toc" id="blog-toc-panel" aria-label="Table of Contents">
+    <div class="blog-toc__bar">
+      <span class="blog-toc__label">目录</span>
+      <button type="button" class="blog-toc__close" id="blog-toc-close" aria-label="隐藏目录" title="隐藏目录">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    {{ post_toc }}
+  </aside>
+</div>
+
 <script>
   (function () {
-    const toc = document.querySelector('.blog-toc');
-    if (!toc) return;
-    const links = Array.from(toc.querySelectorAll('a[href^="#"]'));
+    const shell = document.getElementById('blog-toc-shell');
+    const toggle = document.getElementById('blog-toc-toggle');
+    const closeBtn = document.getElementById('blog-toc-close');
+    const panel = document.getElementById('blog-toc-panel');
+    if (!shell || !toggle || !panel) return;
+
+    const wideQuery = window.matchMedia('(min-width: 1360px)');
+    const setOpen = (open) => {
+      shell.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    setOpen(wideQuery.matches);
+
+    toggle.addEventListener('click', () => {
+      setOpen(!shell.classList.contains('is-open'));
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => setOpen(false));
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !wideQuery.matches && shell.classList.contains('is-open')) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!wideQuery.matches && shell.classList.contains('is-open') && !shell.contains(e.target)) {
+        setOpen(false);
+      }
+    });
+
+    const links = Array.from(panel.querySelectorAll('a[href^="#"]'));
+    links.forEach((a) => {
+      a.addEventListener('click', () => {
+        if (!wideQuery.matches) setOpen(false);
+      });
+    });
+
     const headings = links
       .map((a) => document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))))
       .filter(Boolean);

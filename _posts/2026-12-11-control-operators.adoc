@@ -260,7 +260,25 @@ let fmt = reset ("x = " ^ int () ^ ", b = " ^ bool ())
 
 `bool ()` 先把末尾的 `string` 改成 `bool -> string`，更早求值的 `int ()` 再把 `bool -> string` 改成 `int -> bool -> string`，逆向套两层刚好拼出完整的函数类型。
 
-但离开 `shift`/`reset` 之后，ATM 的类型系统很快就会复杂起来：`control` 捕获的 stem:[k] 不带边界，调用 stem:[k] 本身可能再次修改答案类型，单对 stem:[\alpha \to \beta] 装不下，得追踪动态的答案类型序列 cite:[kameyama2008typed]；`shift0`/`reset0` 会剥离外层边界、穿透多层嵌套，得把答案类型推广成带 subtyping 的嵌套栈 cite:[materzok2011subtyping]。实际上即便对 `shift`/`reset`，ATM 对类型推导和模块化的负担也挺重 cite:[kobori2016answer]，所以大多数 algebraic effect handler 语言默认都放弃了中途改答案类型（只在 handler 的 `return` 子句里允许做一次 stem:[A \to B] 转换），换来更简单、好组合的 row-polymorphic 或 capability-based effect 系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
+但离开 `shift`/`reset` 之后，ATM 的类型系统很快就会复杂起来，核心原因是单对 stem:[\alpha \to \beta] 只够描述“一层静态边界”。
+
+对 `control`/`prompt`，因为捕获的 stem:[k] 不带边界，调用 stem:[k] 相当于把当前还没算完的上下文先挂到一条动态的 trail（待拼接的 continuation 列表）上，等碰到外层 `prompt` 时才把整条 trail 结算掉。所以在 Kameyama 和 Yonezawa 的类型系统 cite:[kameyama2008typed] 里，光记当前上下文的答案类型不够，类型判断和函数箭头还得把 trail 的答案类型变化一并带进去——直觉上，求值不再只有“一个”剩余上下文，而是“当前 continuation + 后面的 trail”两级结构，每次调用不带边界的 stem:[k] 都在动态拉长这条链。
+
+对 `shift0`/`reset0`，问题来自另一根轴：`shift0` 会剥掉当前 `reset0`，让后面的 `shift0` 穿透到再外一层 `reset0`。Materzok 和 Biernacki cite:[materzok2011subtyping] 把单对答案类型推广成了一个递归嵌套的上下文栈（annotation）stem:[\sigma]：
+
+[stem]
+++++
+\sigma ::= \varepsilon \mid [\tau_1\; \sigma_1]\, \tau_2\; \sigma_2
+++++
+
+类型判断写成 stem:[\Gamma \vdash e : \tau \cdot \sigma]。直觉上看：
+
+* stem:[\varepsilon] 表示纯表达式，不需要外面套 `reset0`；
+* stem:[[\tau_1\; \sigma_1\]\, \tau_2\; \sigma_2] 表示 stem:[e] 跑在一层 `reset0` 里——原本这一层预期收到 stem:[\tau_1]（伴随注释 stem:[\sigma_1]），经由内部 `shift0` 剥掉这层 `reset0` 后，handler body 返回 stem:[\tau_2]，同时还可能继续对更外层 `reset0` 产生效果 stem:[\sigma_2]。
+
+每多嵌套一层 `reset0`，stem:[\sigma] 就多套一层结构；而他们引入 subtyping 的直觉也很直接：纯代码（stem:[\varepsilon]）放进任意一层 `reset0` 里都应该合法，用子类型规则 stem:[\varepsilon \le [\tau\; \sigma\]\, \tau\; \sigma] 就能把纯表达式自动提升成“不改答案类型也不穿透外层”的平凡栈帧，免得代码里到处手写 coercion。
+
+实际上即便对 `shift`/`reset`，ATM 对类型推导和模块化的负担也挺重 cite:[kobori2016answer]，所以大多数 algebraic effect handler 语言默认都放弃了中途改答案类型（只在 handler 的 `return` 子句里允许做一次 stem:[A \to B] 转换），换来更简单、好组合的 row-polymorphic 或 capability-based effect 系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
 
 == 参考文献
 
