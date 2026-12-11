@@ -715,3 +715,103 @@ ul.bibliography {
     margin-bottom: 0;
   }
 }
+
+/* Hover preview popover (Floating UI) for citations, equations, figures, footnotes */
+.ref-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  max-width: min(520px, calc(100vw - 24px));
+  background-color: var(--global-bg-color);
+  color: var(--global-text-color);
+  border: 1px solid var(--global-border-color);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+  font-family: $global-font-family;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, visibility 0.14s ease;
+
+  &.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .ref-popover__body {
+    padding: 0.75rem 1rem;
+    max-height: min(380px, 60vh);
+    overflow: auto;
+  }
+
+  .ref-popover__arrow {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background-color: var(--global-bg-color);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  &[data-placement^="top"] > .ref-popover__arrow {
+    border-right: 1px solid var(--global-border-color);
+    border-bottom: 1px solid var(--global-border-color);
+  }
+
+  &[data-placement^="bottom"] > .ref-popover__arrow {
+    border-left: 1px solid var(--global-border-color);
+    border-top: 1px solid var(--global-border-color);
+  }
+
+  &[data-placement^="left"] > .ref-popover__arrow {
+    border-top: 1px solid var(--global-border-color);
+    border-right: 1px solid var(--global-border-color);
+  }
+
+  &[data-placement^="right"] > .ref-popover__arrow {
+    border-bottom: 1px solid var(--global-border-color);
+    border-left: 1px solid var(--global-border-color);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--global-link-color);
+    text-decoration: underline;
+  }
+
+  .ref-popover__math {
+    mjx-container {
+      margin: 0 !important;
+      font-size: 0.95em;
+    }
+
+    .ref-popover__eqn-active {
+      background-color: rgba(82, 173, 200, 0.14);
+      border-radius: 4px;
+    }
+  }
+
+  .ref-popover__block {
+    .imageblock,
+    .listingblock,
+    .stemblock,
+    .admonitionblock,
+    table.tableblock {
+      margin: 0;
+    }
+
+    img,
+    svg {
+      max-height: 260px;
+      width: auto;
+      max-width: 100%;
+    }
+  }
+}
