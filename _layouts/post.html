@@ -73,7 +73,7 @@ layout: default
     const panel = document.getElementById('blog-toc-panel');
     if (!shell || !toggle || !panel) return;
 
-    const wideQuery = window.matchMedia('(min-width: 1360px)');
+    const wideQuery = window.matchMedia('(min-width: 1440px)');
     const setOpen = (open) => {
       shell.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');

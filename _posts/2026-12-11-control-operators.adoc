@@ -1,20 +1,18 @@
 = Control Operator
 :revdate: 2026-12-11
 :page-tags: [programming-languages, delimited-continuations, effect-handlers, type-systems]
-:page-excerpt: 记一下 shift、control、shift0、reset0 这几个 delimited control operator 的区别，以及它们和 effect handler、answer type modification 的关系。
-
-每次隔一阵再看 delimited continuation 的论文，总是会把 `shift`、`control`、`shift0` 哪个包边界、哪个剥边界搞混，顺便把它们和 effect handler、answer type modification 的关系一并理一遍。
+:page-excerpt: 关于 shift、control、shift0、reset0、effect handler 与 answer type modification 的笔记。
 
 == 四个算子的操作语义
 
-和 `call/cc` 不同，delimited control 用一个边界（delimiter，文献里叫 `reset` 或 `prompt`，这里统一写作 stem:[\langle \cdot \rangle]）把捕获范围框住。令 stem:[E] 表示内部不含任何 delimiter 的 call-by-value 求值上下文：
+与 `call/cc` 不同，delimited control 引入边界（delimiter，文献中常称 `reset` 或 `prompt`，下文统一记作 stem:[\langle \cdot \rangle]）来限定捕获范围。令 stem:[E] 表示内部不含任何 delimiter 的 call-by-value 求值上下文：
 
 [stem]
 ++++
 E ::= \square \mid E\, e \mid v\, E \mid E + e \mid v + E \mid \dots
 ++++
 
-经典的四个算子 cite:[felleisen1988theory,danvy1989functional,danvy1990abstracting,shan2007static] 就差在两个二进制选择上：捕获出来的 stem:[k] 自己带不带 delimiter（static vs. dynamic），以及归约之后原来包在外面的那层 delimiter 留不留（带不带下标 `0`）：
+经典的四个算子 cite:[felleisen1988theory,danvy1989functional,danvy1990abstracting,shan2007static] 的区别主要体现在两个方面：一是捕获得到的 continuation stem:[k] 自身是否保留 delimiter（static 与 dynamic 之分）；二是归约后外层 delimiter 是否保留（不带与带下标 `0` 之分）：
 
 ++++
 \begin{align}
@@ -25,22 +23,22 @@ E ::= \square \mid E\, e \mid v\, E \mid E + e \mid v + E \mid \dots
 \end{align}
 ++++
 
-里面求成值的时候直接消去边界：stem:[\langle v \rangle \longrightarrow v]。操作语义上 `reset` 和 `reset0` 没区别，都是 stem:[\langle \cdot \rangle]；分开叫主要是因为后面进类型系统时约束不同。
+当内部归约为值 stem:[v] 时，边界直接消去：stem:[\langle v \rangle \longrightarrow v]。在操作语义上，`reset` 与 `reset0` 都是 stem:[\langle \cdot \rangle]，并无区别。
 
 == 用例子看区别
 
 === `shift` vs. `control`
 
-看 \eqref{eq:shift} 和 \eqref{eq:control}，只要 stem:[k] 恢复之后不再触发控制算子，两者表现完全一样；差异只出现在 stem:[k] 跑起来以后里面又来了一次控制转移。
+对照 \eqref{eq:shift} 与 \eqref{eq:control}，只要恢复 stem:[k] 之后不再触发控制算子，二者行为完全相同；差异仅在恢复 stem:[k] 的过程中再次触发控制转移时才会显现。
 
-令 stem:[f = \lambda g.\, g\,() + 1]，把下面的 `op` 分别换成 `shift` 和 `control`：
+令 stem:[f = \lambda g.\, g\,() + 1]，将下式中的 `op` 分别取为 `shift` 和 `control`：
 
 [stem]
 ++++
 \bigl\langle\, f\bigl(\mathsf{op}\; k_1.\; k_1(\lambda ().\; \mathsf{op}\; k_2.\; 10) + 100\bigr) \,\bigr\rangle
 ++++
 
-`op = shift` 时，stem:[k_1 = \lambda x.\, \langle f\, x \rangle] 自带边界，里面的 `shift k2. 10` 被挡在内层：
+当 `op = shift` 时，由于 stem:[k_1 = \lambda x.\, \langle f\, x \rangle] 自带边界，内层触发的 `shift k2. 10` 被限制在内层边界中：
 
 [stem]
 ++++
@@ -52,7 +50,7 @@ E ::= \square \mid E\, e \mid v\, E \mid E + e \mid v + E \mid \dots
 \end{aligned}
 ++++
 
-`op = control` 时，stem:[k_1 = \lambda x.\, f\, x] 没包边界，恢复它相当于把栈帧直接拼回当前栈上，于是 `control k2. 10` 把调用者旁边的 stem:[+ 100] 也一并吃掉了：
+而当 `op = control` 时，stem:[k_1 = \lambda x.\, f\, x] 不带边界，恢复 stem:[k_1] 相当于把上下文直接接回当前求值栈，因此 `control k2. 10` 会捕获到最外层边界，连同调用处的 stem:[+ 100] 一并丢弃：
 
 [stem]
 ++++
@@ -64,7 +62,7 @@ E ::= \square \mid E\, e \mid v\, E \mid E + e \mid v + E \mid \dots
 \end{aligned}
 ++++
 
-再看一个更顺手的例子——列表遍历 cite:[biernacki2005dynamic,shan2007static]：
+另一个常见例子是列表遍历 cite:[biernacki2005dynamic,shan2007static]：
 
 [source,ocaml]
 ----
@@ -75,9 +73,9 @@ let rec visit = function
       visit xs
 ----
 
-算 `reset (visit [1; 2; 3])`：
+求值 `reset (visit [1; 2; 3])`：
 
-* `shift` 下每次 `k ()` 都自带一层边界，后面的 `shift` 碰不到前面拼好的 `1 ::`，结果保序：
+* 使用 `shift` 时，每次 `k ()` 都自带一层边界，后续的 `shift` 不会波及外层已构造的 `1 ::`，结果保持原序：
 +
 [stem]
 ++++
@@ -87,7 +85,7 @@ let rec visit = function
 \longrightarrow^* [1; 2; 3]
 ++++
 
-* `control` 下 `k ()` 没边界，前面拼好的 `1 ::` 留在同一个 prompt 里，会被下一次 `control` 再次捕走，结果变成逆序：
+* 相比之下，使用 `control` 时，`k ()` 不带边界，已构造的 `1 ::` 仍留在同一 prompt 内。因此在处理元素 `2` 时，求值上下文变为 stem:[1 :: (\mathsf{let}\; () = \square\; \mathsf{in}\; \mathsf{visit}\; [3])]，`1 ::` 会在下一次 `control` 时一并被捕获，最终结果变为逆序：
 +
 [stem]
 ++++
@@ -98,18 +96,18 @@ let rec visit = function
 \longrightarrow^* [3; 2; 1]
 ++++
 
-这也是 `shift` 叫 static、`control` 叫 dynamic 的原因（尽管 Shan cite:[shan2007static] 证明了 `control` 可以由 `shift` 递归模拟出来）。
+因此 `shift` 被称为 static（捕获范围由语法上的 `reset` 静态限定），而 `control` 被称为 dynamic（捕获范围会随调用处的上下文动态扩展；尽管 Shan cite:[shan2007static] 证明了 `control` 可以由 `shift` 递归模拟）。
 
 === `shift` vs. `shift0`
 
-\eqref{eq:shift} 和 \eqref{eq:shift0} 的差别在单层 delimiter 下看不出来，要套两层，让 handler body 自己再做一次控制转移：
+\eqref{eq:shift} 与 \eqref{eq:shift0} 的差别在单层 delimiter 下无法体现，需要嵌套两层 delimiter，并在 handler body 中再次触发控制转移：
 
 [stem]
 ++++
 \bigl\langle\, 10 + \bigl\langle\, 1 + \mathsf{op}\; k_1.\; (\mathsf{op}\; k_2.\; 0) \,\bigr\rangle \,\bigr\rangle
 ++++
 
-* `shift` / `reset` 保留内层边界，第二次 `shift` 还是被关在内层，结果是 `10`：
+* `shift` / `reset` 保留内层边界，因此第二次 `shift` 仍受内层边界限制，结果为 `10`：
 +
 [stem]
 ++++
@@ -118,7 +116,7 @@ let rec visit = function
 \longrightarrow^* 10
 ++++
 
-* `shift0` / `reset0` 剥掉了内层边界，第二次 `shift0` 直接落到外层 `reset0` 下，把 `10 +` 也丢掉，结果是 `0`：
+* 相反，`shift0` / `reset0` 移除了内层边界，于是第二次 `shift0` 直接由外层 `reset0` 捕获，将 `10 +` 一并丢弃，结果为 `0`：
 +
 [stem]
 ++++
@@ -127,13 +125,13 @@ let rec visit = function
 \longrightarrow 0
 ++++
 
-换句话说，`shift` 的 handler body 跑在当前边界里面，`shift0` 的 handler body 跑在当前边界外面。
+简言之，`shift` 的 handler body 在当前边界内求值，而 `shift0` 的 handler body 在当前边界外求值。
 
-== Effect Handler 和这些算子的关系
+== Effect Handler 与这些算子的关系
 
 === Deep Handler ↔ `shift0`，Shallow Handler ↔ `control0`
 
-单 effect 的 deep effect handler cite:[plotkin2009handlers] 语义写成小步是这样（stem:[H = \{\mathsf{return}\; x \mapsto e_r,\; \mathsf{op}(x, k) \mapsto e_{\mathsf{op}}\}]）：
+单 effect 的 deep effect handler cite:[plotkin2009handlers] 小步语义如下（设 stem:[H = \{\mathsf{return}\; x \mapsto e_r,\; \mathsf{op}(x, k) \mapsto e_{\mathsf{op}}\}]）：
 
 ++++
 \begin{align}
@@ -142,9 +140,9 @@ let rec visit = function
 \end{align}
 ++++
 
-对照 \eqref{eq:shift0} 看 cite:[forster2019expressive]：捕获到的 stem:[k] 自动把 `handle _ with H` 重装回去，而 handler 子句 stem:[e_{\mathsf{op}}] 跑在当前 `handle` 外面——所以 deep handler 对应的是 `shift0`/`reset0`，而不是 `shift`/`reset`。要是用 `shift`，handler 子句里再 `perform` 就会重新撞回自己，没法往上抛给外层 handler。
+与 \eqref{eq:shift0} 对照 cite:[forster2019expressive]：捕获的 stem:[k] 会自动重新包裹 `handle _ with H`，而 handler 子句 stem:[e_{\mathsf{op}}] 在当前 `handle` 之外求值——因此 deep handler 对应的是 `shift0`/`reset0`，而非 `shift`/`reset`。若按 `shift` 的语义保留当前边界，handler 子句中再次执行的 `perform` 会被自身重新拦截，无法交由外层 handler 处理。
 
-相应的，shallow handler cite:[hillerstrom2018shallow] 不给 stem:[k] 重装 handler：
+相应地，shallow handler cite:[hillerstrom2018shallow] 不为 stem:[k] 重新安装 handler：
 
 ++++
 \begin{equation}\label{eq:shallow-op}
@@ -152,11 +150,11 @@ let rec visit = function
 \end{equation}
 ++++
 
-剥离外层 + stem:[k] 不带边界，正好对应 \eqref{eq:control0} 的 `control0`/`prompt0`。
+外层边界移除且 stem:[k] 不带边界，正好对应 \eqref{eq:control0} 中的 `control0`/`prompt0`。
 
 === Multi-Prompt：从 Dynamic 到 Lexical Effect Handler
 
-单 prompt 的 `shift0` 只能跳到栈上最近的一个 `reset0`。一旦同时有多种 effect（比如外层 `Exn`、内层 `State`），`perform Raise` 得跳过内层的 `State` handler，这时候就需要 multi-prompt delimited control cite:[gunter1995generalization,dybvig2007monadic]——给每个 delimiter 贴上 prompt 标签 stem:[p]，`shift0 p` 只找最近的同名标签：
+单 prompt 的 `shift0` 只能跳转到栈上最近的 `reset0`。当程序中同时存在多种 effect（例如外层 `Exn`、内层 `State`）时，`perform Raise` 需要越过内层的 `State` handler，这就需要 multi-prompt delimited control cite:[gunter1995generalization,dybvig2007monadic]——为每个 delimiter 附带 prompt 标签 stem:[p]，`shift0 p` 只匹配最近的同名标签：
 
 ++++
 \begin{equation}\label{eq:mp-shift0}
@@ -165,9 +163,9 @@ let rec visit = function
 \end{equation}
 ++++
 
-放到 multi-prompt 的视角下，dynamic 和 lexical effect handler 的差别其实就只剩 **prompt 怎么生成、怎么传递**。
+从 multi-prompt 来看，dynamic 与 lexical effect handler 的核心差别在于 prompt 如何生成与传递。
 
-**Dynamic effect handler**（Eff、Koka、OCaml 5）相当于每种 effect 类型对应一个全局固定的 prompt 常量（stem:[p_{\mathsf{Exn}}], stem:[p_{\mathsf{State}}]），`perform op v` 隐式按名字在栈上找最近的同标签帧。问题在于高阶函数下的 accidental capture cite:[zhang2019abstraction,biernacki2020binders]：
+**Dynamic effect handler**（Eff、Koka、OCaml 5）相当于为每种 effect 类型分配一个全局固定的 prompt 常量（stem:[p_{\mathsf{Exn}}], stem:[p_{\mathsf{State}}]），`perform op v` 按名字在调用栈上动态查找最近的匹配帧。这种做法在高阶函数中容易出现 accidental capture cite:[zhang2019abstraction,biernacki2020binders]：
 
 [source,ocaml]
 ----
@@ -175,16 +173,16 @@ let map f xs =
   handle (
     ... f x ... <1>
   ) with
-  | effect (Raise msg) _ -> ... (* map 内部局部用的 Exn handler *)
+  | effect (Raise msg) _ -> ... (* map 内部局部使用的 Exn handler *)
 
 handle (
   map (fun x -> if x = 0 then perform (Raise "div by zero") else 10 / x) xs
 ) with
-| effect (Raise msg) _ -> ...   (* 调用者期望由这里接住 *)
+| effect (Raise msg) _ -> ...   (* 调用者期望由这里处理 *)
 ----
-<1> `f` 里的 `Raise` 和 `map` 内部用的是同一个全局 prompt stem:[p_{\mathsf{Exn}}]，会被 `map` 里面的 handler 误捕。
+<1> `f` 中的 `Raise` 与 `map` 内部共用同一个全局 prompt stem:[p_{\mathsf{Exn}}]，会被 `map` 内部的 handler 误捕。
 
-**Lexical effect handler** cite:[zhang2019abstraction,biernacki2020binders,brachthauser2020effects,xie2020effect] 改成在词法作用域里绑定一个局部的 handler 实例 / capability stem:[h]，调用写成 `h.op(v)`。落到控制算子上，就是带 `new_prompt ()` 的 generative multi-prompt `shift0`/`reset0`——Biernacki 等人叫它 "Binders by Day, Labels by Night" cite:[biernacki2020binders]：进入 `handle` 时动态生成一个新的运行时 prompt `p`，包进 capability `h` 里按普通词法变量传下去：
+为避免这一问题，**lexical effect handler** cite:[zhang2019abstraction,biernacki2020binders,brachthauser2020effects,xie2020effect] 改为在词法作用域中绑定局部的 handler 实例（capability）stem:[h]，通过 `h.op(v)` 触发操作。用控制算子来刻画，即带 `new_prompt ()` 的 generative multi-prompt `shift0`/`reset0`——Biernacki 等人称之为 "Binders by Day, Labels by Night" cite:[biernacki2020binders]：进入 `handle` 时动态生成一个新的运行时 prompt `p`，封装进 capability `h` 中并按普通词法变量传递：
 
 [source,ocaml]
 ----
@@ -201,13 +199,13 @@ reset0 p_outer (
   map (fun x -> if x = 0 then h_outer.raise "div by zero" else 10 / x) xs
 )
 ----
-<1> `h_outer.raise` 用的是 `p_outer`，和 `p_inner` 不同，会直接穿过（tunneling cite:[zhang2019abstraction]）内层的 `reset0 p_inner`，落到外层的 `reset0 p_outer`。
+<1> `h_outer.raise` 使用的是 `p_outer`，与 `p_inner` 不同，会直接越过（tunneling cite:[zhang2019abstraction]）内层的 `reset0 p_inner`，由外层的 `reset0 p_outer` 处理。
 
 == 类型系统与 Answer Type Modification
 
-前面提了一句 `reset` 和 `reset0` 在操作语义上一样，但进类型系统就不一样了——关键就在 answer type modification（ATM）cite:[danvy1989functional,asai2007polymorphic]。
+前文提到 `reset` 与 `reset0` 在操作语义上并无区别，但一旦引入静态类型系统，不同控制算子在类型规则上的分化就会立刻显现，核心概念是 answer type modification（ATM）cite:[danvy1989functional,asai2007polymorphic]。
 
-看一个无类型下完全合法的表达式：
+考虑如下表达式：
 
 [stem]
 ++++
@@ -215,14 +213,14 @@ reset0 p_outer (
 \;\longrightarrow^*\; \text{"3"}
 ++++
 
-原本 `1 + □` 吐的是 `int`，但 `shift` 体里把 `k 2` 转成了 `string`，顺手把整个 `reset` 的返回类型从 `int` 改成了 `string`。从 CPS 类型 stem:[\llbracket e \rrbracket : (\tau \to \alpha) \to \beta] 看，这就是允许 stem:[\alpha \neq \beta]，把外层 `reset` 的答案类型从 stem:[\alpha] 改成 stem:[\beta]。
+上下文 `1 + □` 的返回类型原本是 `int`，但 `shift` 主体将 `k 2` 转为 `string`，使外层 `reset` 的最终类型变为 `string`。在 CPS 变换下，表达式 stem:[e] 的类型为 stem:[\llbracket e \rrbracket : (\tau \to \alpha) \to \beta]：它接收一个返回原答案类型 stem:[\alpha] 的 continuation stem:[\kappa : \tau \to \alpha]，最终返回类型为 stem:[\beta] 的结果。允许 stem:[\alpha \neq \beta] 即称为 ATM。
 
-Danvy 和 Filinski cite:[danvy1989functional] 给 `shift`/`reset` 的类型判断写成四元形式 stem:[\Gamma;\, \alpha \vdash e : \tau;\, \beta]（函数类型相应记作 stem:[\tau_1 \xrightarrow{\alpha \to \beta} \tau_2]）：
+Danvy 与 Filinski cite:[danvy1989functional] 将 `shift`/`reset` 的类型判断写作四元形式 stem:[\Gamma;\, \alpha \vdash e : \tau;\, \beta]（函数类型相应记作 stem:[\tau_1 \xrightarrow{\alpha \to \beta} \tau_2]）：
 
 ++++
 \begin{prooftree}
   \AxiomC{$\Gamma;\; \tau \vdash e : \tau;\; \beta$}
-  \RightLabel{\textsc{(T-Reset)}}
+  \RightLabel{$\textsc{(T-Reset)}$}
   \UnaryInfC{$\Gamma;\; \gamma \vdash \langle e \rangle : \beta;\; \gamma$}
 \end{prooftree}
 ++++
@@ -230,7 +228,7 @@ Danvy 和 Filinski cite:[danvy1989functional] 给 `shift`/`reset` 的类型判�
 ++++
 \begin{prooftree}
   \AxiomC{$\Gamma,\, k : \tau \xrightarrow{\gamma \to \gamma} \alpha;\; \delta \vdash e : \delta;\; \beta$}
-  \RightLabel{\textsc{(T-Shift)}}
+  \RightLabel{$\textsc{(T-Shift)}$}
   \UnaryInfC{$\Gamma;\; \alpha \vdash \mathsf{shift}\; k.\, e : \tau;\; \beta$}
 \end{prooftree}
 ++++
@@ -239,14 +237,22 @@ Danvy 和 Filinski cite:[danvy1989functional] 给 `shift`/`reset` 的类型判�
 \begin{prooftree}
   \AxiomC{$\Gamma;\; \alpha_2 \vdash e_1 : \tau_1 \xrightarrow{\alpha_0 \to \alpha_1} \tau_2;\; \alpha_3$}
   \AxiomC{$\Gamma;\; \alpha_1 \vdash e_2 : \tau_1;\; \alpha_2$}
-  \RightLabel{\textsc{(T-App)}}
+  \RightLabel{$\textsc{(T-App)}$}
   \BinaryInfC{$\Gamma;\; \alpha_0 \vdash e_1\, e_2 : \tau_2;\; \alpha_3$}
 \end{prooftree}
 ++++
 
-规则里最有意思的一点在 **T-App**：从左到右求值（先 stem:[e_1]，再 stem:[e_2]，再进函数体），答案类型反而是逆着求值顺序串起来的（stem:[\alpha_0 \to \alpha_1 \to \alpha_2 \to \alpha_3]）。拿 CPS 想一下就通了——先求值的 stem:[e_1] 在 CPS 里包在最外层，它一旦 `shift`，返回类型 stem:[\alpha_3] 直接就是整个 `reset` 的最终类型。
+注意 **T-App** 中答案类型的传递顺序：call-by-value 从左到右求值（先 stem:[e_1]，再 stem:[e_2]，最后调用函数体），但答案类型却是 stem:[\alpha_0 \to \alpha_1 \to \alpha_2 \to \alpha_3] 逆向串接的。对照 call-by-value 的 CPS 定义即可看清原因：
 
-最经典的例子是用 direct style 写类型安全的 `printf` cite:[asai2007polymorphic,asai2009typing]：
+[stem]
+++++
+\llbracket e_1\, e_2 \rrbracket\, \kappa
+= \llbracket e_1 \rrbracket\bigl(\lambda f.\, \llbracket e_2 \rrbracket(\lambda v.\, f\, v\, \kappa)\bigr)
+++++
+
+外部 continuation stem:[\kappa : \tau_2 \to \alpha_0] 传入最内层的函数调用 stem:[f\, v\, \kappa]，得到类型 stem:[\alpha_1]；由此 stem:[\lambda v.\, f\, v\, \kappa : \tau_1 \to \alpha_1] 作为 continuation 传给 stem:[\llbracket e_2 \rrbracket]，得到 stem:[\alpha_2]；再传给最外层的 stem:[\llbracket e_1 \rrbracket]，最终返回 stem:[\alpha_3]。因此答案类型是从 continuation 出发，按由内而外的顺序逆着求值方向传递的。
+
+一个典型应用是以 direct style 实现类型安全的 `printf` cite:[asai2007polymorphic,asai2009typing]：
 
 [source,ocaml]
 ----
@@ -258,27 +264,21 @@ let fmt = reset ("x = " ^ int () ^ ", b = " ^ bool ())
 (* fmt 42 true ==> "x = 42, b = true" *)
 ----
 
-`bool ()` 先把末尾的 `string` 改成 `bool -> string`，更早求值的 `int ()` 再把 `bool -> string` 改成 `int -> bool -> string`，逆向套两层刚好拼出完整的函数类型。
+按上述由内而外的顺序追踪答案类型：最内层 `bool ()` 的后续上下文只做字符串拼接（返回 `string`），因此 `bool ()` 将答案类型由 `string` 改为 `bool -> string`；位于其外的 `int ()` 所捕获的 continuation 包含后面的 `bool ()`（返回 `bool -> string`），于是 `int ()` 再将其改为 `int -> bool -> string`，整个 `reset` 的类型随之确定为 `int -> bool -> string`。
 
-但离开 `shift`/`reset` 之后，ATM 的类型系统很快就会复杂起来，核心原因是单对 stem:[\alpha \to \beta] 只够描述“一层静态边界”。
+`shift`/`reset` 的类型系统之所以只需一对答案类型 stem:[\alpha \to \beta]，依赖于它的两条性质：一是捕获的 stem:[k] 自带边界（因此在 **T-Shift** 中 stem:[k : \tau \xrightarrow{\gamma \to \gamma} \alpha] 是纯函数，调用 stem:[k] 不会影响外层答案类型）；二是外层边界保留，控制转移不会穿透到更外层的 `reset`。一旦放宽其中任意一条，类型系统都会显著复杂化：
 
-对 `control`/`prompt`，因为捕获的 stem:[k] 不带边界，调用 stem:[k] 相当于把当前还没算完的上下文先挂到一条动态的 trail（待拼接的 continuation 列表）上，等碰到外层 `prompt` 时才把整条 trail 结算掉。所以在 Kameyama 和 Yonezawa 的类型系统 cite:[kameyama2008typed] 里，光记当前上下文的答案类型不够，类型判断和函数箭头还得把 trail 的答案类型变化一并带进去——直觉上，求值不再只有“一个”剩余上下文，而是“当前 continuation + 后面的 trail”两级结构，每次调用不带边界的 stem:[k] 都在动态拉长这条链。
-
-对 `shift0`/`reset0`，问题来自另一根轴：`shift0` 会剥掉当前 `reset0`，让后面的 `shift0` 穿透到再外一层 `reset0`。Materzok 和 Biernacki cite:[materzok2011subtyping] 把单对答案类型推广成了一个递归嵌套的上下文栈（annotation）stem:[\sigma]：
-
+* **放宽第一条（`control`/`prompt`）**：捕获的 stem:[k] 不带边界，调用 stem:[k] 时当前尚未求值完的上下文会被暂存到一条动态的 trail（待接续的 continuation 序列）中，直到遇到外层 `prompt` 才依次求值。因此在 Kameyama 与 Yonezawa 的类型系统 cite:[kameyama2008typed] 中，仅记录当前上下文的答案类型不够，类型判断与函数箭头还须同时追踪 trail 的答案类型变化，求值状态由此变为“当前 continuation + trail”两级结构。
+* **放宽第二条（`shift0`/`reset0`）**：外层 `reset0` 会被移除，内层 `shift0` 可以穿透多层嵌套的 `reset0`。Materzok 与 Biernacki cite:[materzok2011subtyping] 将单对答案类型推广为递归嵌套的上下文注释（annotation）stem:[\sigma]：
++
 [stem]
 ++++
 \sigma ::= \varepsilon \mid [\tau_1\; \sigma_1]\, \tau_2\; \sigma_2
 ++++
++
+类型判断写作 stem:[\Gamma \vdash e : \tau \cdot \sigma]。其中 stem:[\varepsilon] 表示纯表达式，不依赖外层 `reset0`；stem:[[\tau_1\; \sigma_1\]\, \tau_2\; \sigma_2] 表示 stem:[e] 位于一层 `reset0` 之内——该层原本期望接收 stem:[\tau_1]（伴随注释 stem:[\sigma_1]），经内部 `shift0` 移除这层 `reset0` 后，handler body 返回 stem:[\tau_2]，并可能继续对更外层的 `reset0` 产生效果 stem:[\sigma_2]。每增加一层 `reset0` 嵌套，stem:[\sigma] 便多嵌套一层。系统同时引入了子类型关系（例如 stem:[\varepsilon \le [\tau\; \sigma\]\, \tau\; \sigma]），以便将纯表达式隐式提升为“不改变答案类型也不穿透外层”的注释，使纯代码能直接放进任意一层 `reset0` 中。
 
-类型判断写成 stem:[\Gamma \vdash e : \tau \cdot \sigma]。直觉上看：
-
-* stem:[\varepsilon] 表示纯表达式，不需要外面套 `reset0`；
-* stem:[[\tau_1\; \sigma_1\]\, \tau_2\; \sigma_2] 表示 stem:[e] 跑在一层 `reset0` 里——原本这一层预期收到 stem:[\tau_1]（伴随注释 stem:[\sigma_1]），经由内部 `shift0` 剥掉这层 `reset0` 后，handler body 返回 stem:[\tau_2]，同时还可能继续对更外层 `reset0` 产生效果 stem:[\sigma_2]。
-
-每多嵌套一层 `reset0`，stem:[\sigma] 就多套一层结构；而他们引入 subtyping 的直觉也很直接：纯代码（stem:[\varepsilon]）放进任意一层 `reset0` 里都应该合法，用子类型规则 stem:[\varepsilon \le [\tau\; \sigma\]\, \tau\; \sigma] 就能把纯表达式自动提升成“不改答案类型也不穿透外层”的平凡栈帧，免得代码里到处手写 coercion。
-
-实际上即便对 `shift`/`reset`，ATM 对类型推导和模块化的负担也挺重 cite:[kobori2016answer]，所以大多数 algebraic effect handler 语言默认都放弃了中途改答案类型（只在 handler 的 `return` 子句里允许做一次 stem:[A \to B] 转换），换来更简单、好组合的 row-polymorphic 或 capability-based effect 系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
+即便仅针对单层的 `shift`/`reset`，ATM 对类型推导与模块化的负担也相当可观 cite:[kobori2016answer]，更不必说多层嵌套的 `shift0`。因此，尽管 deep effect handler 在操作语义上对应 `shift0`，大多数 algebraic effect handler 语言在类型系统设计上仍主动放弃了中途修改答案类型（仅允许 handler 的 `return` 子句做一次 stem:[A \to B] 转换），从而采用更简洁的 row-polymorphic 或 capability-based 效果类型系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
 
 == 参考文献
 

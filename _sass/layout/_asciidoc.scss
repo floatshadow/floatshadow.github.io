@@ -71,7 +71,7 @@
   @include breakpoint($medium) {
     float: none;
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     margin-left: auto;
     margin-right: auto;
     padding-left: 0;
@@ -81,7 +81,7 @@
   @include breakpoint($large) {
     float: none;
     width: 100%;
-    max-width: 860px;
+    max-width: 960px;
     margin-left: auto;
     margin-right: auto;
     padding-left: 0;
@@ -94,7 +94,7 @@
   display: block;
   float: none;
   width: 100%;
-  max-width: 860px;
+  max-width: 960px;
   margin-left: auto;
   margin-right: auto;
   padding-left: 1.5rem;
@@ -143,15 +143,19 @@
   }
 }
 
-/* Far-right collapsible TOC drawer (expanded by default on >= 1360px, toggleable everywhere) */
+/* Far-right collapsible TOC drawer (expanded by default on >= 1440px, toggleable everywhere) */
 .blog-toc-shell {
   position: fixed;
   top: calc(#{$masthead-height} + 1rem);
-  right: 1.25rem;
+  right: 1rem;
   z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+
+  @media screen and (min-width: 1600px) {
+    right: 1.5rem;
+  }
 }
 
 .blog-toc-toggle {
@@ -196,14 +200,19 @@
     display: block;
   }
 
-  @media screen and (min-width: 1360px) {
-    width: 220px;
-    padding: 0.25rem 0 0.25rem 1rem;
+  @media screen and (min-width: 1440px) {
+    width: 205px;
+    padding: 0.25rem 0 0.25rem 0.9rem;
     border: 0;
     border-left: 1px solid var(--global-border-color);
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+
+  @media screen and (min-width: 1600px) {
+    width: 225px;
+    padding-left: 1rem;
   }
 
   .blog-toc__bar {
