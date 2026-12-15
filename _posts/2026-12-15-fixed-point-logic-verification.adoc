@@ -1,0 +1,525 @@
+= 不动点逻辑与程序验证：EPIT 2025 讲义笔记
+:revdate: 2026-12-15
+:page-tags: [programming-languages, program-verification, fixed-point-logic, hoare-logic]
+:page-excerpt: 围绕 Hiroshi Unno 的 EPIT 2025 讲义，推导 Mu-Arithmetic 中的单层不动点、不动点交替、命令式程序验证编码以及 wlp/slp 谓词变换器。
+
+本文整理 Hiroshi Unno 在 EPIT 2025 讲义第一部分 cite:[unno2025epit] 中的核心例子与推导，涵盖一阶不动点逻辑 Mu-Arithmetic / stem:[\mu\mathrm{CLP}]、不动点交替以及命令式程序验证编码。
+
+== Mu-Arithmetic 与单层不动点
+
+=== 语法与格论语义
+
+**Mu-Arithmetic** cite:[bradfield1999fixpoint] 是在整数算术一阶逻辑的基础上引入最小不动点（stem:[\mu]）与最大不动点（stem:[\nu]）谓词构造子得到的逻辑；将背景理论推广为任意理论 stem:[T]，即得 stem:[\mu\mathrm{CLP}] cite:[unno2023modular]：
+
+[stem]
+++++
+\begin{aligned}
+\phi &::= \bot \mid \top \mid \neg\phi \mid \phi_1 \land \phi_2 \mid \phi_1 \lor \phi_2 \mid \forall x.\,\phi \mid \exists x.\,\phi \mid P(\vec{t}) \mid p(\vec{t}) \\
+P &::= X \mid \mu X.\,\lambda \vec{x}.\,\phi \mid \nu X.\,\lambda \vec{x}.\,\phi \\
+t &::= x \mid f(\vec{t})
+\end{aligned}
+++++
+
+其中 stem:[p] 为背景理论的谓词符号（整数算术下为 stem:[>] 与 stem:[=]），stem:[f] 为常量与函数符号（stem:[n \in \mathbb{Z}]、stem:[ + ]、stem:[\times]）。不动点构造子要求谓词变量 stem:[X] 在 stem:[\phi] 中仅正出现（即仅位于偶数层否定之下）。将 stem:[k] 元谓词视作 stem:[\mathbb{Z}^k] 的子集，全体 stem:[k] 元谓词按集合包含关系构成完备格 stem:[(\mathcal{P}(\mathbb{Z}^k), \subseteq)]；只要 stem:[X] 仅正出现，算子 stem:[F(X) = \lambda \vec{x}.\,\phi] 便是单调的。由 Knaster–Tarski 定理 cite:[tarski1955lattice]，stem:[F] 存在唯一的最小与最大不动点：
+
+++++
+\begin{equation}\label{eq:tarski}
+\mu F = \bigcap \{ P \mid F(P) \subseteq P \}, \qquad
+\nu F = \bigcup \{ P \mid P \subseteq F(P) \}
+\end{equation}
+++++
+
+\eqref{eq:tarski} 直接给出两条证明原则：欲证 stem:[\mu F \subseteq Q]，只需构造满足 stem:[F(P) \subseteq P \subseteq Q] 的 pre-fixpoint stem:[P]（归纳）；欲证 stem:[Q \subseteq \nu F]，只需构造满足 stem:[Q \subseteq P \subseteq F(P)] 的 post-fixpoint stem:[P]（共归纳）。
+
+当 stem:[F] 为 stem:[\omega]-continuous（保可数升链之并）或 stem:[\omega]-cocontinuous（保可数降链之交）时，分别从底元 stem:[\bot] 或顶元 stem:[\top] 出发做 Kleene 迭代，经 stem:[\omega] 步即可求得不动点：
+
+[stem]
+++++
+\mu F = \bigvee_{k \ge 0} F^k(\bot), \qquad \nu F = \bigwedge_{k \ge 0} F^k(\top)
+++++
+
+若 stem:[\phi] 含有整数域上的量词，Kleene 迭代未必在 stem:[\omega] 步内收敛，此时需借助超限序数，或直接用 \eqref{eq:tarski} 证明。
+
+=== 两组基本例子
+
+考虑讲义第 22–24 页的两个单层递归方程（变元 stem:[x \in \mathbb{Z}]），分别取 stem:[\alpha = \mu] 与 stem:[\alpha = \nu]：
+
+++++
+\begin{align}
+X(x) &=_\alpha x = 0 \lor X(x - 1) \label{eq:ex-disj} \\
+X(x) &=_\alpha x \ge 0 \land X(x + 1) \label{eq:ex-conj}
+\end{align}
+++++
+
+先看带基准分支的析取方程 \eqref{eq:ex-disj}，记对应算子为 stem:[F_1(X) = \lambda x.\, x = 0 \lor X(x - 1)]：
+
+* stem:[\alpha = \mu]：从 stem:[X_0 = \emptyset]（即 stem:[\lambda x.\,\bot]）向上迭代，依次得 stem:[X_1 = \{0\}]、stem:[X_2 = \{0, 1\}]，归纳可得 stem:[X_k = \{0, 1, \dots, k - 1\}]。stem:[F_1] 仅含有限析取与确定性代换，是 stem:[\omega]-continuous 算子，因此
++
+[stem]
+++++
+\mu F_1 = \bigcup_{k \ge 0} X_k = \{ x \in \mathbb{Z} \mid x \ge 0 \}
+++++
++
+直接展开公式同样可以验证：对给定 stem:[n]，展开 stem:[k] 步得
++
+[stem]
+++++
+(\mu F_1)(n) \iff n = 0 \lor n = 1 \lor \dots \lor n = k - 1 \lor (\mu F_1)(n - k)
+++++
++
+最小不动点要求递归在有限步内命中基准分支，因此 stem:[(\mu F_1)(n)] 成立当且仅当 stem:[\exists k \ge 0.\, n = k]，即 stem:[n \ge 0]。若 stem:[n < 0]，递减序列 stem:[n, n - 1, \dots] 永不经过 stem:[0]，求值结果为 stem:[\bot]。
+
+* stem:[\alpha = \nu]：从顶元 stem:[X_0 = \mathbb{Z}]（即 stem:[\lambda x.\,\top]）向下迭代，一步即收敛：
++
+[stem]
+++++
+X_1 = F_1(\mathbb{Z}) = \{ x \in \mathbb{Z} \mid x = 0 \lor (x - 1) \in \mathbb{Z} \} = \mathbb{Z}
+++++
++
+由于 stem:[\mathbb{Z}] 本身就是 post-fixpoint（stem:[\mathbb{Z} \subseteq F_1(\mathbb{Z})]），故 stem:[\nu F_1 = \lambda x.\,\top]。讲义在展开式中将末尾的 stem:[(\nu F_1)(n - k)] 直接替换为 stem:[\top]，从而得到 stem:[(\nu F_1)(n) \iff n = 0 \lor \dots \lor n = k - 1 \lor \top \iff \top]；这一替换的依据正是 stem:[\mathbb{Z} \subseteq F_1(\mathbb{Z})]，而非含糊的“无限递归默认成立”。
+
+再看无退出分支的合取方程 \eqref{eq:ex-conj}，记 stem:[F_2(X) = \lambda x.\, x \ge 0 \land X(x + 1)]：
+
+* stem:[\alpha = \mu]：从 stem:[X_0 = \emptyset] 迭代一步即得 stem:[X_1 = F_2(\emptyset) = \{ x \mid x \ge 0 \land (x + 1) \in \emptyset \} = \emptyset]。由于方程缺少不含 stem:[X] 的基准分支，stem:[\emptyset] 本身即是不动点，因此 stem:[\mu F_2 = \lambda x.\,\bot]。
+* stem:[\alpha = \nu]：从 stem:[X_0 = \mathbb{Z}] 迭代得 stem:[X_1 = \{ x \in \mathbb{Z} \mid x \ge 0 \}]，再迭代一步：
++
+[stem]
+++++
+X_2 = F_2(X_1) = \{ x \in \mathbb{Z} \mid x \ge 0 \land x + 1 \ge 0 \} = \{ x \in \mathbb{Z} \mid x \ge 0 \} = X_1
+++++
++
+迭代在 stem:[X_1] 处收敛，故 stem:[\nu F_2 = \lambda x.\, x \ge 0]。按展开式理解，stem:[(\nu F_2)(n) \iff \forall k \ge 0.\, n + k \ge 0 \iff n \ge 0]。若把 \eqref{eq:ex-conj} 中的 stem:[X(x + 1)] 改为 stem:[X(x - 1)]，迭代序列变为 stem:[X_k = \{ x \in \mathbb{Z} \mid x \ge k - 1 \}]（stem:[k \ge 1]），其交集收缩为 stem:[\emptyset]；正因为 stem:[x \mapsto x + 1] 保持 stem:[x \ge 0] 不变，stem:[\{ x \in \mathbb{Z} \mid x \ge 0 \}] 才构成 post-fixpoint。
+
+顺带一提，整数上的量词本身也能用单层不动点编码（讲义第 25 页）：
+
+[stem]
+++++
+\exists x.\,\phi \iff E(0) \quad\text{where}\quad E(x) =_\mu \phi \lor [-x/x]\phi \lor E(x + 1)
+++++
+
+[stem]
+++++
+\forall x.\,\phi \iff A(0) \quad\text{where}\quad A(x) =_\nu \phi \land [-x/x]\phi \land A(x + 1)
+++++
+
+两式均从 stem:[0] 出发，按 stem:[0, \pm 1, \pm 2, \dots] 枚举全体整数：stem:[\mu] 对应可数析取（在某个有限步使 stem:[\phi] 成立），stem:[\nu] 对应可数合取（对每一步都要求 stem:[\phi] 成立）。
+
+== 不动点交替与方程组顺序
+
+=== 层次化方程组与交替序关系
+
+多个不动点相互递归时，常以**层次化方程组**（hierarchical equational system, HES）书写：
+
+[stem]
+++++
+X_1(\vec{x}_1) =_{\alpha_1} \phi_1, \quad \dots, \quad X_m(\vec{x}_m) =_{\alpha_m} \phi_m
+++++
+
+方程的排列顺序决定嵌套层次：靠前的方程在外层（优先级更高），靠后的方程在内层。求解时按由下而上（由内向外）的顺序消元：先将 stem:[X_1, \dots, X_{m-1}] 视作参数解出 stem:[X_m]，代回前 stem:[m - 1] 个方程，再依次向上推进。
+
+讲义第 26 页用两个命题变元演示顺序交换如何反转真值：
+
+++++
+\begin{align}
+&\begin{cases} X =_\nu X \land Y \\ Y =_\mu X \lor Y \end{cases}
+\quad\Longrightarrow\quad
+\nu X.\, X \land (\mu Y.\, X \lor Y) \label{eq:alt-nu-mu} \\[6pt]
+&\begin{cases} Y =_\mu X \lor Y \\ X =_\nu X \land Y \end{cases}
+\quad\Longrightarrow\quad
+\mu Y.\, (\nu X.\, X \land Y) \lor Y \label{eq:alt-mu-nu}
+\end{align}
+++++
+
+在布尔格 stem:[\{\bot, \top\}] 上逐层代入：
+
+* 对 \eqref{eq:alt-nu-mu}，固定外层 stem:[X] 求解内层 stem:[\mu Y.\,(X \lor Y)]：迭代得 stem:[Y_0 = \bot]、stem:[Y_1 = X \lor \bot = X]、stem:[Y_2 = X]，于是 stem:[Y(X) = X]。代回外层得 stem:[\nu X.\,(X \land X) = \nu X.\, X = \top]，最终解释为 stem:[\{X \mapsto \top,\, Y \mapsto \top\}]。
+* 对 \eqref{eq:alt-mu-nu}，固定外层 stem:[Y] 求解内层 stem:[\nu X.\,(X \land Y)]：迭代得 stem:[X_0 = \top]、stem:[X_1 = \top \land Y = Y]、stem:[X_2 = Y]，于是 stem:[X(Y) = Y]。代回外层得 stem:[\mu Y.\,(Y \lor Y) = \mu Y.\, Y = \bot]，最终解释为 stem:[\{X \mapsto \bot,\, Y \mapsto \bot\}]。
+
+从 parity game 看，合取节点（stem:[X]）由反驳者（Falsifier）选择分支，析取节点（stem:[Y]）由证明者（Verifier）选择分支；证明者在一条无限路径上获胜，当且仅当路径上无限次出现的最外层变元绑定为 stem:[\nu]。在 \eqref{eq:alt-nu-mu} 中，证明者在 stem:[Y] 处总选 stem:[X]，无论反驳者在 stem:[X] 处选 stem:[X] 还是 stem:[Y]，最外层的 stem:[\nu] 变元 stem:[X] 都会无限次出现，因此证明者有必胜策略（stem:[\top]）。在 \eqref{eq:alt-mu-nu} 中，反驳者在 stem:[X] 处总选 stem:[Y]，无论证明者在 stem:[Y] 处选哪一分支，最外层的 stem:[\mu] 变元 stem:[Y] 都会无限次出现，因此反驳者有必胜策略（stem:[\bot]）。
+
+上述反转源于完备格上不动点交替的一条一般序关系。设 stem:[L] 为完备格，stem:[\Psi_1, \Psi_2 : L \times L \to L] 对两变元均单调。记 stem:[(X^*, Y^*)] 为外 stem:[\nu] 内 stem:[\mu] 方程组 stem:[(X =_\nu \Psi_1(X, Y),\; Y =_\mu \Psi_2(X, Y))] 的解，stem:[(X_*, Y_*)] 为外 stem:[\mu] 内 stem:[\nu] 方程组 stem:[(Y =_\mu \Psi_2(X, Y),\; X =_\nu \Psi_1(X, Y))] 的解，则恒有
+
+++++
+\begin{equation}\label{eq:alt-order}
+(X_*, Y_*) \sqsubseteq (X^*, Y^*)
+\end{equation}
+++++
+
+特别地，当 stem:[\Psi_1 = \Psi_2 = \Phi] 时即得 stem:[\mu Y.\,\nu X.\,\Phi(X, Y) \sqsubseteq \nu X.\,\mu Y.\,\Phi(X, Y)]。证明只需用到 \eqref{eq:tarski}：
+
+记 stem:[f(x) = \mu Y.\,\Psi_2(x, Y)]，stem:[h(y) = \nu X.\,\Psi_1(X, y)]，二者均单调。由定义有 stem:[X^* = \nu X.\,\Psi_1(X, f(X))] 及 stem:[Y^* = f(X^*)]，从而 stem:[X^* = \Psi_1(X^*, Y^*)] 且 stem:[Y^* = \Psi_2(X^*, Y^*)]。令 stem:[z = h(Y^*) = \nu X.\,\Psi_1(X, Y^*)]：
+
+. 因为 stem:[X^* = \Psi_1(X^*, Y^*)]，stem:[X^*] 是 stem:[X \mapsto \Psi_1(X, Y^*)] 的不动点，故 stem:[X^* \sqsubseteq z]。
+. 由 stem:[f] 的单调性，stem:[Y^* = f(X^*) \sqsubseteq f(z)]。
+. 结合 stem:[z = \Psi_1(z, Y^*)] 与 stem:[\Psi_1] 的单调性，得 stem:[z = \Psi_1(z, Y^*) \sqsubseteq \Psi_1(z, f(z))]。
+. 因此 stem:[z] 是 stem:[X \mapsto \Psi_1(X, f(X))] 的 post-fixpoint，由 \eqref{eq:tarski} 有 stem:[z \sqsubseteq X^*]，故 stem:[h(Y^*) = z = X^*]。
+. 于是 stem:[\Psi_2(h(Y^*), Y^*) = \Psi_2(X^*, Y^*) = Y^*]，即 stem:[Y^*] 是 stem:[Y \mapsto \Psi_2(h(Y), Y)] 的 pre-fixpoint，再由 \eqref{eq:tarski} 得 stem:[Y_* = \mu Y.\,\Psi_2(h(Y), Y) \sqsubseteq Y^*]，进而 stem:[X_* = h(Y_*) \sqsubseteq h(Y^*) = X^*]。
+
+换言之，将 stem:[\mu] 提到 stem:[\nu] 之外，解在格序下只会缩小或不变（约束更强、更难满足），绝不会扩大。
+
+=== 互递归程序的两个问题
+
+讲义第 27–29 页用一段互递归 OCaml 代码展示这一区别：
+
+[source,ocaml]
+----
+let rec f y = if y = 0 then g 10 else f (y - 1)
+and g x = f x
+----
+
+求值 `g 1`（一步进入 `f 1`）或直接求值 `f 1`，后续轨迹均为 stem:[\mathsf{f}\; 1 \to \mathsf{f}\; 0 \to \mathsf{g}\; 10 \to \mathsf{f}\; 10 \to \dots \to \mathsf{f}\; 0 \to \mathsf{g}\; 10 \to \dots]：只要传入非负参数，每次调用 `f` 都会在有限步内把参数递减至 `0` 并转向 `g 10`，而整个互递归永不停机。针对同一段代码，讲义提出两个验证问题：
+
+* **Q1**：求值 `g 1` 时，`f` 是否最终会调用 `g`，且二者的互递归无限持续？方程组将 stem:[G] 置于外层（stem:[\nu]）、stem:[F] 置于内层（stem:[\mu]）：
++
+++++
+\begin{equation}\label{eq:q1}
+G\,1 \quad\text{where}\quad
+\begin{cases}
+G\,x =_\nu F\,x \\
+F\,y =_\mu (y = 0 \land G\,10) \lor (y \neq 0 \land F(y - 1))
+\end{cases}
+\end{equation}
+++++
++
+等价的嵌套公式为 stem:[\bigl(\nu G.\,\lambda x.\, (\mu F.\,\lambda y.\, (y = 0 \land G\,10) \lor (y \neq 0 \land F(y - 1)))(x)\bigr)(1)]。
+
+* **Q2**：求值 `f 1` 时，递归是否终将终止？方程组不改写任何一个等号右端或不动点标记，仅把 stem:[F] 提到 stem:[G] 之前：
++
+++++
+\begin{equation}\label{eq:q2}
+F\,1 \quad\text{where}\quad
+\begin{cases}
+F\,y =_\mu (y = 0 \land G\,10) \lor (y \neq 0 \land F(y - 1)) \\
+G\,x =_\nu F\,x
+\end{cases}
+\end{equation}
+++++
++
+等价的嵌套公式为 stem:[\bigl(\mu F.\,\lambda y.\, (y = 0 \land (\nu G.\,\lambda x.\, F\,x)(10)) \lor (y \neq 0 \land F(y - 1))\bigr)(1)]。
+
+依据 \eqref{eq:alt-order}，\eqref{eq:q2} 的解必不大于 \eqref{eq:q1} 的解；用由内向外的 Kleene 迭代可直接算出两者的精确解。
+
+先解 \eqref{eq:q1}：固定外层谓词 stem:[G]，对内层 stem:[F] 从 stem:[F_0 = \lambda y.\,\bot] 迭代，得 stem:[F_1(y) = (y = 0 \land G\,10)]，归纳有 stem:[F_k(y) = (0 \le y < k \land G\,10)]，取并即得 stem:[F_G(y) = (y \ge 0 \land G\,10)]。代入外层方程 stem:[G\,x =_\nu (x \ge 0 \land G\,10)]，从 stem:[G_0 = \lambda x.\,\top] 向下迭代：
+
+[stem]
+++++
+G_1(x) = (x \ge 0), \qquad G_2(x) = (x \ge 0 \land 10 \ge 0) = (x \ge 0)
+++++
+
+迭代收敛，精确解为 stem:[\llbracket G \rrbracket = \lambda x.\, x \ge 0] 与 stem:[\llbracket F \rrbracket = \lambda y.\, y \ge 0]，故 stem:[G\,1 \iff \top]。若将程序中的 `g 10` 改为 `g (-1)`，则 stem:[G_2(x) = (x \ge 0 \land -1 \ge 0) = \bot]，解会退化为 stem:[\llbracket G \rrbracket = \llbracket F \rrbracket = \lambda x.\,\bot]——进入 `f (-1)` 后 `y` 永不归零，内层 stem:[\mu F] 无法在有限步内命中基准分支。
+
+再解 \eqref{eq:q2}：固定外层谓词 stem:[F]，内层方程 stem:[G\,x =_\nu F\,x] 的右端不出现 stem:[G]，一步迭代即得 stem:[G_F = \lambda x.\, F\,x]（此处无论 stem:[G] 标作 stem:[\nu] 还是 stem:[\mu]，解出的 stem:[G_F] 完全一致）。代入外层方程：
+
+[stem]
+++++
+F\,y =_\mu (y = 0 \land F\,10) \lor (y \neq 0 \land F(y - 1))
+++++
+
+从 stem:[F_0 = \lambda y.\,\bot] 迭代一步即得 stem:[F_1(y) = (y = 0 \land \bot) \lor (y \neq 0 \land \bot) = \bot]，故精确解为 stem:[\llbracket F \rrbracket = \lambda y.\,\bot] 与 stem:[\llbracket G \rrbracket = \lambda x.\,\bot]，从而 stem:[F\,1 \iff \bot]。
+
+对照讲义第 28–29 页的展开过程，还能看清嵌套顺序在语法展开上的差异。在 \eqref{eq:q1} 中，每次展开外层 stem:[\nu G]，都会生成一个全新的内层 stem:[\mu F]：该 stem:[\mu F] 在有限步内（参数递减至 stem:[0]）即消去并转回 stem:[\nu G]，因此无限展开过程只反复经过 stem:[\nu G]。相反，在 \eqref{eq:q2} 中，展开外层 stem:[\mu F] 会把整个 stem:[\mu F] 公式代换进内层 stem:[\nu G.\,\lambda x.\, F\,x] 内部，得到 stem:[(\nu G.\,\lambda x.\, (\mu F.\,\cdots)(x))(10) \iff (\mu F.\,\cdots)(10)]；不仅 stem:[\nu G] 反复出现，更外层的 stem:[\mu F] 也陷入无限展开，因此公式求值为 stem:[\bot]。
+
+这里有两点容易混淆。其一，方程组的上下顺序决定的是待验证的规约，与程序入口先调用 `f` 还是先调用 `g` 无关：即便在 \eqref{eq:q1} 中改测 stem:[F\,1]，结果仍为 stem:[\top]；在 \eqref{eq:q2} 中改测 stem:[G\,1]，结果仍为 stem:[\bot]。其二，一般情形下外层 stem:[\nu G]、内层 stem:[\mu F] 的公式刻画的是 **Büchi 条件**（无限路径上 stem:[G] 须无限次出现，stem:[F] 不得脱离 stem:[G] 独自死循环），而外层 stem:[\mu F]、内层 stem:[\nu G] 的公式刻画的是 **co-Büchi 条件**（stem:[F] 只能被调用有限次）。若 `g` 自身带有不调用 `f` 的死循环（例如 `g 0` 递归调用 `g 0`），外层 stem:[\mu F]、内层 stem:[\nu G] 的公式仍允许 `g` 在自身循环中永不返回；\eqref{eq:q2} 在本例中恰好等价于程序停机，是因为 `g x = f x` 不含自递归，调用 `g` 必然再次进入 `f`。
+
+== 命令式程序的编码与谓词变换器
+
+=== 部分正确性：前向可达集与后向安全域
+
+考虑讲义第 32–34 页的霍尔三元组（部分正确性：若初始状态满足前置条件且循环终止，则终止状态满足后置条件）：
+
+[stem]
+++++
+\{ x = x_0 \}\;\;
+y := 0;\; \mathbf{while}\; x \neq 0\; \mathbf{do}\; y \leftarrow y + 1;\; x \leftarrow x - 1\; \mathbf{done}
+\;\;\{ y = x_0 \}
+++++
+
+讲义给出前向与后向两种 Mu-Arithmetic 编码。
+
+**前向编码**将循环头部的所有可达状态刻画为最小不动点 stem:[R]（第 32 页）：
+
+++++
+\begin{equation}\label{eq:pc-fwd-ex}
+\forall x_0, x, y.\, \bigl(R(x_0, x, y) \land x = 0 \implies y = x_0\bigr)
+\end{equation}
+++++
+
+其中
+
+[stem]
+++++
+R(x_0, x, y) =_\mu (x = x_0 \land y = 0) \lor \exists x', y'.\,\bigl(R(x_0, x', y') \land x' \neq 0 \land x = x' - 1 \land y = y' + 1\bigr)
+++++
+
+由于循环体赋值可逆（stem:[x' = x + 1, y' = y - 1]），消去存在量词即得第 33 页的简化形式：
+
+++++
+\begin{equation}\label{eq:pc-fwd}
+R(x_0, x, y) =_\mu (x = x_0 \land y = 0) \lor \bigl(R(x_0, x + 1, y - 1) \land x + 1 \neq 0\bigr)
+\end{equation}
+++++
+
+此处必须取 stem:[\mu]，以保证 stem:[R] 仅包含经有限步执行实际可达的状态，不混入不可达状态。用 Kleene 迭代求 \eqref{eq:pc-fwd} 的闭式解（注意第 stem:[k+1] 步近似 stem:[R_{k+1}] 表示经过至多 stem:[k] 轮循环到达的状态集合，而非恰好第 stem:[k] 轮到达的状态）：
+
+[stem]
+++++
+\begin{aligned}
+R_0 &= \bot \\
+R_1(x_0, x, y) &\iff x = x_0 \land y = 0 \\
+R_2(x_0, x, y) &\iff (x = x_0 \land y = 0) \lor (x = x_0 - 1 \land y = 1 \land x_0 \neq 0)
+\end{aligned}
+++++
+
+归纳可知，能执行满 stem:[j] 轮循环的充要条件是 stem:[x_0 \notin \{0, 1, \dots, j - 1\}]；由于 stem:[x_0 \in \mathbb{Z}]，该条件等价于 stem:[x_0 \ge j \lor x_0 < 0]，故
+
+[stem]
+++++
+R_{k+1}(x_0, x, y) \iff \bigvee_{j=0}^{k} \bigl(x = x_0 - j \land y = j \land (x_0 \ge j \lor x_0 < 0)\bigr)
+++++
+
+对所有 stem:[k \ge 0] 取并，再代入 stem:[j = y] 消去 stem:[j]，即得精确的最强循环不变式：
+
+[stem]
+++++
+R(x_0, x, y) \iff y \ge 0 \land x + y = x_0 \land (x \ge 0 \lor x_0 < 0)
+++++
+
+将退出条件 stem:[x = 0] 代入上式，即可推出 stem:[y = x_0]，由此证得 \eqref{eq:pc-fwd-ex} 成立。
+
+**后向编码**改为刻画安全状态集 stem:[S]，即所有位于循环头部且后续执行不会违反后置条件的状态（第 34 页）：
+
+++++
+\begin{equation}\label{eq:pc-bwd}
+\forall x_0, x, y.\, \bigl((x = x_0 \land y = 0) \implies S(x_0, x, y)\bigr)
+\end{equation}
+++++
+
+其中
+
+[stem]
+++++
+S(x_0, x, y) =_\nu (x = 0 \implies y = x_0) \land \bigl(x \neq 0 \implies S(x_0, x - 1, y + 1)\bigr)
+++++
+
+此处取 stem:[\nu]，因为部分正确性允许循环永不终止（如 stem:[x < 0]）。从 stem:[S_0 = \top] 向下迭代，得 stem:[S_1(x_0, x, y) \iff (x = 0 \implies y = x_0)]，归纳有 stem:[S_k(x_0, x, y) \iff \bigwedge_{j=0}^{k-1} (x = j \implies y + j = x_0)]。取交即得精确的 weakest liberal precondition：
+
+[stem]
+++++
+S(x_0, x, y) \iff (x \ge 0 \implies x + y = x_0)
+++++
+
+当 stem:[x < 0] 时循环不终止，stem:[S] 恒真；当 stem:[x = x_0 \land y = 0] 时 stem:[x + y = x_0] 恒成立，故 \eqref{eq:pc-bwd} 成立。对比两者可见，霍尔逻辑中最常用的循环不变式 stem:[I(x_0, x, y) \triangleq (x + y = x_0)] 恰好夹在最强不变式与最弱安全域之间：
+
+[stem]
+++++
+R(x_0, x, y) \implies I(x_0, x, y) \implies S(x_0, x, y)
+++++
+
+这一夹逼结构正是前向与后向编码普遍等价的根源。对任意带状态转移关系 stem:[T_c(\vec{x}', \vec{x})] 的循环体 stem:[c]（不必可逆，也不必是确定性的），定义前向的 strongest liberal postcondition（stem:[\mathrm{slp}]）与后向的 weakest liberal precondition（stem:[\mathrm{wlp}]）：
+
+[stem]
+++++
+\mathrm{slp}(c)(P)(\vec{x}) \triangleq \exists \vec{x}'.\, P(\vec{x}') \land T_c(\vec{x}', \vec{x}), \qquad
+\mathrm{wlp}(c)(Q)(\vec{x}') \triangleq \forall \vec{x}.\, T_c(\vec{x}', \vec{x}) \implies Q(\vec{x})
+++++
+
+由量词移位立即可知二者构成 **Galois connection**（stem:[\mathrm{slp}(c) \dashv \mathrm{wlp}(c)]）：
+
+++++
+\begin{equation}\label{eq:galois}
+\mathrm{slp}(c)(P) \subseteq Q
+\;\iff\; \forall \vec{x}', \vec{x}.\, \bigl(P(\vec{x}') \land T_c(\vec{x}', \vec{x}) \implies Q(\vec{x})\bigr)
+\;\iff\; P \subseteq \mathrm{wlp}(c)(Q)
+\end{equation}
+++++
+
+对一般循环 stem:[\mathbf{while}\; e\; \mathbf{do}\; c] 及初始条件 stem:[\mathrm{Init}]、后置条件 stem:[\mathrm{Post}]，令前向与后向单步算子分别为
+
+[stem]
+++++
+F_{\mathrm{fwd}}(X) = \mathrm{Init} \lor \mathrm{slp}(c)(e \land X), \qquad
+F_{\mathrm{bwd}}(X) = (\neg e \implies \mathrm{Post}) \land (e \implies \mathrm{wlp}(c)(X))
+++++
+
+结合 \eqref{eq:tarski} 与 \eqref{eq:galois}，两种编码均等价于存在同一个循环不变式 stem:[I]：
+
+++++
+\begin{align}
+(\mu F_{\mathrm{fwd}}) \land \neg e \subseteq \mathrm{Post}
+&\iff \mu F_{\mathrm{fwd}} \subseteq (\neg e \implies \mathrm{Post}) \nonumber \\
+&\iff \exists I.\, F_{\mathrm{fwd}}(I) \subseteq I \;\land\; I \subseteq (\neg e \implies \mathrm{Post}) && \text{（}\eqref{eq:tarski}\text{ 对 }\mu\text{）} \nonumber \\
+&\iff \exists I.\, \mathrm{Init} \subseteq I \;\land\; \mathrm{slp}(c)(e \land I) \subseteq I \;\land\; I \subseteq (\neg e \implies \mathrm{Post}) \nonumber \\
+&\iff \exists I.\, \mathrm{Init} \subseteq I \;\land\; e \land I \subseteq \mathrm{wlp}(c)(I) \;\land\; I \subseteq (\neg e \implies \mathrm{Post}) && \text{（由 }\eqref{eq:galois}\text{）} \nonumber \\
+&\iff \exists I.\, \mathrm{Init} \subseteq I \;\land\; I \subseteq F_{\mathrm{bwd}}(I) \nonumber \\
+&\iff \mathrm{Init} \subseteq \nu F_{\mathrm{bwd}} && \text{（}\eqref{eq:tarski}\text{ 对 }\nu\text{）} \label{eq:fwd-bwd-equiv}
+\end{align}
+++++
+
+其中第二步的“stem:[\Rightarrow]”方向取 stem:[I = \mu F_{\mathrm{fwd}}]，最后一步的“stem:[\Leftarrow]”方向取 stem:[I = \nu F_{\mathrm{bwd}}] 即证。由此可见，第 33 页与第 34 页两种编码的等价，并非依赖赋值可逆的特殊换元技巧，而是 Galois 伴随与 Knaster–Tarski 不动点刻画的直接推论。
+
+=== 谓词变换器 `wlp` 与 `slp`
+
+按语句结构归纳推广上述前后向编码，即得讲义第 42–43 页的谓词变换器 cite:[dijkstra1975guarded]。后向的 stem:[\mathrm{wlp}] 为：
+
+[stem]
+++++
+\begin{aligned}
+\mathrm{wlp}(\mathbf{skip})(\phi) &= \phi \\
+\mathrm{wlp}(x := e)(\phi) &= [e/x]\phi \\
+\mathrm{wlp}(c_1;\, c_2)(\phi) &= \mathrm{wlp}(c_1)\bigl(\mathrm{wlp}(c_2)(\phi)\bigr) \\
+\mathrm{wlp}(\mathbf{if}\; e\; \mathbf{then}\; c_1\; \mathbf{else}\; c_2)(\phi) &= \bigl(e \implies \mathrm{wlp}(c_1)(\phi)\bigr) \land \bigl(\neg e \implies \mathrm{wlp}(c_2)(\phi)\bigr) \\
+\mathrm{wlp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi) &= \Bigl(\nu X.\,\lambda \vec{x}.\, (\neg e \implies \phi) \land \bigl(e \implies \mathrm{wlp}(c)(X(\vec{x}))\bigr)\Bigr)(\vec{x})
+\end{aligned}
+++++
+
+前向的 stem:[\mathrm{slp}] 为（注：讲义第 43 页在条件语句一项误印为合取 stem:[\land]，应为两分支可达状态之并 stem:[\lor]）：
+
+[stem]
+++++
+\begin{aligned}
+\mathrm{slp}(\mathbf{skip})(\phi) &= \phi \\
+\mathrm{slp}(x := e)(\phi) &= \exists x'.\, \bigl(x = [x'/x]e \land [x'/x]\phi\bigr) \\
+\mathrm{slp}(c_1;\, c_2)(\phi) &= \mathrm{slp}(c_2)\bigl(\mathrm{slp}(c_1)(\phi)\bigr) \\
+\mathrm{slp}(\mathbf{if}\; e\; \mathbf{then}\; c_1\; \mathbf{else}\; c_2)(\phi) &= \mathrm{slp}(c_1)(e \land \phi) \lor \mathrm{slp}(c_2)(\neg e \land \phi) \\
+\mathrm{slp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi) &= \neg e \land \Bigl(\mu X.\,\lambda \vec{x}.\, \phi \lor \mathrm{slp}(c)\bigl(e \land X(\vec{x})\bigr)\Bigr)(\vec{x})
+\end{aligned}
+++++
+
+将 `while e do c` 展开为 `if e then (c; while e do c) else skip` 后，两者的不动点形式呈现出明显的不对称。对 stem:[\mathrm{wlp}]，顺序复合把递归调用放在内层，且后置条件 stem:[\phi] 始终不变：
+
+[stem]
+++++
+\mathrm{wlp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)
+= (\neg e \implies \phi) \land \Bigl(e \implies \mathrm{wlp}(c)\bigl(\mathrm{wlp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)\bigr)\Bigr)
+++++
+
+因此将 stem:[\mathrm{wlp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)] 直接抽象为谓词变量 stem:[X]，立刻得到 Mu-Arithmetic 的一阶不动点。相反，对 stem:[\mathrm{slp}]，顺序复合把递归调用推到外层，传入的前置条件每步都在变化：
+
+[stem]
+++++
+\mathrm{slp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)
+= (\neg e \land \phi) \lor \mathrm{slp}(\mathbf{while}\; e\; \mathbf{do}\; c)\bigl(\mathrm{slp}(c)(e \land \phi)\bigr)
+++++
+
+若直接取不动点，得到的只是谓词变换器上的高阶不动点 stem:[\mu F.\,\lambda \psi.\, (\neg e \land \psi) \lor F(\mathrm{slp}(c)(e \land \psi))]，无法直接写成一阶的 Mu-Arithmetic 公式。讲义第 44 页为此专门推导了 stem:[\mathrm{slp}] 的循环公式。
+
+令单步循环体前推算子为 stem:[T(\psi) \triangleq \mathrm{slp}(c)(e \land \psi)]。由 \eqref{eq:galois}，stem:[\mathrm{slp}(c)] 是 Galois connection 的左伴随，因此保任意并（完全可加）：stem:[T\bigl(\bigvee_{i \in I} \psi_i\bigr) = \bigvee_{i \in I} T(\psi_i)]，特别有 stem:[T(\bot) = \bot]。将循环按迭代次数 stem:[k = 0, 1, 2, \dots] 展开：
+
+[stem]
+++++
+\mathrm{slp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)
+= \bigvee_{k \ge 0} \bigl(\neg e \land T^k(\phi)\bigr)
+= \neg e \land \bigvee_{k \ge 0} T^k(\phi)
+++++
+
+再考虑一阶算子 stem:[H(X) \triangleq \phi \lor T(X)]。从 stem:[X_0 = \bot] 迭代，利用 stem:[T(\bot) = \bot] 与 stem:[T(\psi_1 \lor \psi_2) = T(\psi_1) \lor T(\psi_2)]，归纳可得：
+
+[stem]
+++++
+X_1 = \phi \lor T(\bot) = \phi, \qquad
+X_2 = \phi \lor T(\phi), \qquad
+X_{k+1} = \phi \lor T(X_k) = \bigvee_{j=0}^{k} T^j(\phi)
+++++
+
+因为 stem:[T] 保可数并，stem:[H] 同样是 stem:[\omega]-continuous 算子，由 Kleene 定理即得 stem:[\mu H = \bigvee_{k \ge 0} T^k(\phi)]，从而将上述高阶递归化归为一阶最小不动点：
+
+[stem]
+++++
+\mathrm{slp}(\mathbf{while}\; e\; \mathbf{do}\; c)(\phi)
+= \neg e \land \Bigl(\mu X.\,\lambda \vec{x}.\, \phi \lor \mathrm{slp}(c)\bigl(e \land X(\vec{x})\bigr)\Bigr)(\vec{x})
+++++
+
+=== 全正确性与非终止性
+
+改变不动点种类或后置条件，同一套后向框架还能编码全正确性与非终止性。
+
+**全正确性**（第 35–36 页）要求程序必定终止且满足后置条件，只需将 stem:[\mathrm{wlp}] 中的 stem:[\nu] 换为 stem:[\mu]（即 Dijkstra 的 weakest precondition, stem:[\mathrm{wp}]）即可编码。以如下带分支的循环为例：
+
+[stem]
+++++
+[x \neq 0]\;\;
+\mathbf{while}\; x \neq 0\; \mathbf{do}\;
+  \mathbf{if}\; x > 0\; \mathbf{then}\; x \leftarrow x - 1\; \mathbf{else}\; x \leftarrow x + 1\;
+\mathbf{done}
+\;\;[\top]
+++++
+
+验证条件为 stem:[\forall x.\, (x \neq 0 \implies S(x))]，其中
+
+[stem]
+++++
+S(x) =_\mu (x = 0 \implies \top) \land (x > 0 \implies S(x - 1)) \land (x < 0 \implies S(x + 1))
+++++
+
+消去永真项 stem:[(x = 0 \implies \top)] 得 stem:[S(x) =_\mu (x > 0 \implies S(x - 1)) \land (x < 0 \implies S(x + 1))]。从 stem:[S_0 = \bot] 迭代：stem:[S_1(x) \iff x = 0]，stem:[S_2(x) \iff |x| \le 1]，归纳得 stem:[S_k(x) \iff |x| \le k - 1]，故 stem:[\mu S = \bigcup_{k \ge 0} S_k = \lambda x.\,\top]，验证条件成立。
+
+**非终止性**（第 37–41 页）可通过将部分正确性的后置条件设为矛盾 stem:[\bot] 来编码：stem:[\{P\}\, c\, \{\bot\}] 意为“若循环终止则 stem:[\bot] 成立”，等价于循环永不终止。当循环体含 angelic non-determinism（只需存在某条执行路径满足规约）时，后向算子把分支编码为析取或存在量词。
+
+先看有限分支的例子（第 38–39 页）：
+
+[stem]
+++++
+\{x > 0\}\;\;
+\mathbf{while}\; x \neq 0\; \mathbf{do}\;
+  \mathbf{if}\; \mathsf{read\_bool}()^{\exists}\; \mathbf{then}\; x \leftarrow x - 1\; \mathbf{else}\; x \leftarrow x + 1\;
+\mathbf{done}
+\;\;\{\bot\}
+++++
+
+其验证条件化简后为 stem:[\forall x.\, (x > 0 \implies S(x))]，其中
+
+[stem]
+++++
+S(x) =_\nu (x = 0 \implies \bot) \land \bigl(x \neq 0 \implies (S(x - 1) \lor S(x + 1))\bigr)
+\iff x \neq 0 \land \bigl(S(x - 1) \lor S(x + 1)\bigr)
+++++
+
+取候选谓词 stem:[P(x) \triangleq (x > 0)]：对任意 stem:[x > 0]，必有 stem:[x \neq 0] 且 stem:[x + 1 > 0]，从而 stem:[P(x) \implies x \neq 0 \land (P(x - 1) \lor P(x + 1))]。因此 stem:[P] 是 post-fixpoint，由 \eqref{eq:tarski} 即得 stem:[P \subseteq S]。
+
+再看无穷分支的例子（第 40–41 页）：
+
+[stem]
+++++
+\{x > 0\}\;\;
+\mathbf{while}\; x > 0\; \mathbf{do}\;
+  x \leftarrow \mathsf{read\_int}()^{\exists} - x\;
+\mathbf{done}
+\;\;\{\bot\}
+++++
+
+其验证条件化简后为 stem:[\forall x.\, (x > 0 \implies S(x))]，其中
+
+[stem]
+++++
+S(x) =_\nu (x \le 0 \implies \bot) \land \bigl(x > 0 \implies \exists r.\, S(r - x)\bigr)
+\iff x > 0 \land \exists r.\, S(r - x)
+++++
+
+（注：讲义第 41 页在化简步将 stem:[S(r - x)] 误写为二元形式 stem:[S(x, r - x)]。）同样取 stem:[P(x) \triangleq (x > 0)]：对任意 stem:[x > 0]，令 stem:[r = x + 1] 便有 stem:[r - x = 1 > 0]，故 stem:[P(x) \implies x > 0 \land \exists r.\, P(r - x)]。由于存在量词一般不与可数合取交换，直接按 \eqref{eq:tarski} 验证 post-fixpoint 既简捷，又避开了 Kleene 迭代未必在 stem:[\omega] 步内收敛的问题。
+
+=== Galois 伴随与 De Morgan 对偶
+
+最后厘清两种容易混淆的对偶。前文 \eqref{eq:fwd-bwd-equiv} 将部分正确性的前向 stem:[\mu R] 编码转化为后向 stem:[\nu S] 编码，依赖的是 Galois 伴随 stem:[\mathrm{slp} \dashv \mathrm{wlp}]。这一变换翻转了状态转移的方向，但保持公式真值不变——两侧表达的是同一个正确性判断。
+
+讲义第 46 页强调的则是另一回事：stem:[\mu\mathrm{CLP}] 对逻辑否定（**De Morgan dual**）封闭：
+
+++++
+\begin{align}
+\neg\bigl(\mu X.\,\lambda \vec{x}.\,\phi\bigr) &\iff \nu Y.\,\lambda \vec{x}.\,\neg[\neg Y / X]\phi \label{eq:demorgan-mu} \\
+\neg\bigl(\nu X.\,\lambda \vec{x}.\,\phi\bigr) &\iff \mu Y.\,\lambda \vec{x}.\,\neg[\neg Y / X]\phi \label{eq:demorgan-nu}
+\end{align}
+++++
+
+De Morgan 对偶将原公式 stem:[\phi] 的反驳转化为否定公式 stem:[\neg\phi] 的有效性问题：stem:[\phi] 成立当且仅当 stem:[\neg\phi] 不成立；若证得 stem:[\neg\phi] 成立，即得到 stem:[\phi] 的反例。例如对上一节全正确性的终止条件 stem:[\forall x.\, (x \neq 0 \implies S(x))] 取否定并套用 \eqref{eq:demorgan-mu}，立刻得到非终止反例的刻画：
+
+[stem]
+++++
+\exists x.\, \bigl(x \neq 0 \land \bar{S}(x)\bigr) \quad\text{where}\quad
+\bar{S}(x) =_\nu \bigl(x > 0 \land \bar{S}(x - 1)\bigr) \lor \bigl(x < 0 \land \bar{S}(x + 1)\bigr)
+++++
+
+Unno 等人在 MuVal 求解器中提出的 primal-dual 并行验证框架 cite:[unno2023modular]，正是基于 \eqref{eq:demorgan-mu}–\eqref{eq:demorgan-nu} 同时求解原问题 stem:[\phi] 与否定问题 stem:[\neg\phi]，并将一侧合成出的下界取补，用作另一侧的上界，以缩减搜索空间；Tsukada 等人的广义 Lagrangian 框架 cite:[tsukada2025primal] 则进一步把证明与反例之间的对立统一为二人博弈。这两种方法利用的都是原命题与其否定之间的对偶，与部分正确性里前向 stem:[\mathrm{slp}] 和后向 stem:[\mathrm{wlp}] 的等价变换并非一回事。
+
+== 参考文献
+
+bibliography::[]
