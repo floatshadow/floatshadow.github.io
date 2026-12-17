@@ -613,6 +613,12 @@ mjx-container[display="true"] {
   padding: 0.2em 0;
 }
 
+/* MathJax 3 bussproofs renders rowlines at 0.07em (~1px), too thin for CSS double */
+mjx-mtd[style*="border-top: 0.07em double"],
+mjx-mtd[style*="border-top: .07em double"] {
+  border-top-width: max(3px, 0.2em) !important;
+}
+
 /* AsciiDoc tables */
 table.tableblock {
   width: auto;

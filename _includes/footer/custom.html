@@ -21,6 +21,19 @@
       processEscapes: true,
       processEnvironments: true
     },
+    startup: {
+      ready() {
+        const tex = MathJax._?.input?.tex;
+        const bpMap = tex?.MapHandler?.MapHandler?.getMap('Bussproofs-macros');
+        const bpMethods = tex?.bussproofs?.BussproofsMethods?.default;
+        const Macro = tex?.Symbol?.Macro;
+        if (bpMap && bpMethods && Macro) {
+          bpMap.add('doubleLine', new Macro('doubleLine', bpMethods.SetLine, ['double', false]));
+          bpMap.add('alwaysDoubleLine', new Macro('alwaysDoubleLine', bpMethods.SetLine, ['double', true]));
+        }
+        MathJax.startup.defaultReady();
+      }
+    },
     options: {
       skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
     }
