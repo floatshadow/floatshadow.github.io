@@ -278,7 +278,34 @@ let fmt = reset ("x = " ^ int () ^ ", b = " ^ bool ())
 +
 类型判断写作 stem:[\Gamma \vdash e : \tau \cdot \sigma]。其中 stem:[\varepsilon] 表示纯表达式，不依赖外层 `reset0`；stem:[[\tau_1\; \sigma_1\]\, \tau_2\; \sigma_2] 表示 stem:[e] 位于一层 `reset0` 之内——该层原本期望接收 stem:[\tau_1]（伴随注释 stem:[\sigma_1]），经内部 `shift0` 移除这层 `reset0` 后，handler body 返回 stem:[\tau_2]，并可能继续对更外层的 `reset0` 产生效果 stem:[\sigma_2]。每增加一层 `reset0` 嵌套，stem:[\sigma] 便多嵌套一层。系统同时引入了子类型关系（例如 stem:[\varepsilon \le [\tau\; \sigma\]\, \tau\; \sigma]），以便将纯表达式隐式提升为“不改变答案类型也不穿透外层”的注释，使纯代码能直接放进任意一层 `reset0` 中。
 
-即便仅针对单层的 `shift`/`reset`，ATM 对类型推导与模块化的负担也相当可观 cite:[kobori2016answer]，更不必说多层嵌套的 `shift0`。因此，尽管 deep effect handler 在操作语义上对应 `shift0`，大多数 algebraic effect handler 语言在类型系统设计上仍主动放弃了中途修改答案类型（仅允许 handler 的 `return` 子句做一次 stem:[A \to B] 转换），从而采用更简洁的 row-polymorphic 或 capability-based 效果类型系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
+即便仅针对单层的 `shift`/`reset`，ATM 对类型推导与模块化的负担也相当可观 cite:[kobori2016answer]，更不必说多层嵌套的 `shift0`。因此，尽管 deep effect handler 在操作语义上对应 `shift0`，大多数 algebraic effect handler 语言在类型系统设计上仍刻意避免了完整的 ATM，转而采用更简洁的 row-polymorphic 或 capability-based 效果类型系统 cite:[forster2019expressive,biernacki2020binders,brachthauser2020effects,xie2020effect]。
+
+不过，Plotkin 与 Pretnar 提出的标准 handler cite:[plotkin2009handlers] 确实带有一个 `return` 子句（见 \eqref{eq:deep-ret}），其典型类型规则如下（令 stem:[A\,!\,E] 表示值类型为 stem:[A]、可能触发效果集 stem:[E] 的计算，handler stem:[H] 处理 stem:[E] 中全部操作）：
+
+++++
+\begin{prooftree}
+  \AxiomC{$\Gamma \vdash e : A\,!\,E$}
+  \AxiomC{$\Gamma,\, x : A \vdash e_r : B\,!\,E'$}
+  \AxiomC{$\Gamma,\, x : \tau_1,\, k : \tau_2 \to B\,!\,E' \vdash e_i : B\,!\,E' \;\; (\forall \mathsf{op}_i : \tau_1 \to \tau_2 \in E)$}
+  \RightLabel{$\textsc{(T-Handle)}$}
+  \TrinaryInfC{$\Gamma \vdash \mathsf{handle}\; e\; \mathsf{with}\; H : B\,!\,E'$}
+\end{prooftree}
+++++
+
+以常见的 state handler 为例，被处理表达式的值类型为 stem:[A = \mathsf{int}]，而 `return` 子句将其转为状态传递函数 stem:[B = \mathsf{int} \to \mathsf{int} \times \mathsf{int}]：
+
+[source,ocaml]
+----
+(* e : int ! {Get, Put}  ==>  handle e with state_h : int -> int * int *)
+let state_h = handler
+  | return x -> fun s -> (x, s)
+  | Get () k -> fun s -> k s s
+  | Put s' k -> fun _ -> k () s'
+----
+
+因此，带 `return` 子句的 handler 可视为一种受限的 ATM：它在 `handle` 边界处将初始 continuation 从恒等函数 stem:[\mathsf{id}_A : A \to A] 替换为 stem:[\lambda x.\, e_r : A \to B]，使整个 `handle` 的返回类型不再局限于 stem:[A]。
+
+然而，对比 **T-Handle** 与 **T-Reset** / **T-App** 可以看出，它与完整 ATM 仍有本质差别：在 **T-Handle** 中，结果类型 stem:[B] 在进入 `handle` 时即由 handler 固定，既不出现在被处理表达式 stem:[e : A\,!\,E] 的类型中，也不会随各次 `perform` 发生变化——所有 `perform` 捕获到的 stem:[k : \tau_2 \to B\,!\,E'] 与对应的子句 stem:[e_i : B\,!\,E']，返回类型均为同一个 stem:[B]。正因如此，同一段类型为 stem:[A\,!\,E] 的计算可由不同 handler 分别解释为不同的 stem:[B]；相应地，像上文 `printf` 那样依赖多次 `shift` 叠加修改答案类型的写法，也就无法仅靠 **T-Handle** 直接表达。
 
 == 参考文献
 
