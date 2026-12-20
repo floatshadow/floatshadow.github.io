@@ -1,0 +1,559 @@
+= 三值稳定模型与双值不动点：从良基模型到正则模型
+:revdate: 2026-12-20
+:figure-caption: 图
+:xrefstyle: short
+:page-tags: [logic-programming, fixed-point, stable-models, well-founded-semantics, nonmonotonic-reasoning]
+:page-excerpt: 从 Gelfond–Lifschitz 反单调算子出发，严格推导常规逻辑程序的三值稳定模型、良基模型与正则模型如何统一归结为双值格上复合算子 Γ² 的不动点结构，并辨析四值不可比不动点、正则模型与 L-stable 模型等易混淆情形。
+
+在常规逻辑程序（normal logic program）中引入失败即否定（negation as failure，写作 `not`）后 cite:[clark1978negation]，直接后果算子失去单调性，正程序原有的最小 Herbrand 模型语义不再适用。Gelfond 与 Lifschitz 提出的**稳定模型语义**（stable model semantics）通过 reduct 将程序约简为正程序，将双值稳定模型定义为反单调算子 stem:[\Gamma_P] 的不动点 cite:[gelfond1988stable]。这种定义简洁清晰，但有两类局限：含有奇负环的程序可能没有任何双值稳定模型，含有偶负环的程序又可能出现多个互不包含的双值稳定模型。
+
+为了在保留稳定模型原则的同时统一处理“无模型”与“多模型”，研究者将真值域从双值扩展到三值 stem:[\{\mathbf{f}, \mathbf{u}, \mathbf{t}\}]，陆续提出了良基模型（well-founded model）cite:[vangelder1991wellfounded]、三值稳定模型 cite:[przymusinski1990wellfounded] 与正则模型（regular model）cite:[you1990three,you1994three]。这些语义虽然都用三值逻辑表述，底层却无需独立于双值算子的构造，全部可以用双值幂集格 stem:[(2^{\mathcal{B}_P}, \subseteq)] 上单调复合算子 stem:[\Gamma_P^2] 的不动点，以及反单调算子 stem:[\Gamma_P] 在该不动点格上诱导出的对合结构来刻画 cite:[vangelder1993alternating,baral1993dualities,you1995equivalence,fitting2002fixpoint]。
+
+== 双值稳定模型与反单调算子 stem:[\Gamma_P]
+
+设 stem:[P] 是一个已完成接地（grounding）的常规逻辑程序，其原子集合（Herbrand 基）记作 stem:[\mathcal{B}_P]。程序 stem:[P] 由一组（可有限也可无穷的）规则组成，每条规则形如
+
+[stem]
+++++
+a \leftarrow b_1, \dots, b_m, \mathsf{not}\; c_1, \dots, \mathsf{not}\; c_n
+++++
+
+其中 stem:[a, b_i, c_j \in \mathcal{B}_P]，且每条规则的规则体长度有限（stem:[m, n \ge 0]）。不含任何负文字的程序称为正程序。
+
+对于正程序 stem:[P]，其**直接后果算子** stem:[T_P : 2^{\mathcal{B}_P} \to 2^{\mathcal{B}_P}] 将双值解释（原子子集）stem:[I \subseteq \mathcal{B}_P] 映为一步推导可得的原子集合：
+
+[stem]
+++++
+T_P(I) \triangleq \bigl\{ a \in \mathcal{B}_P \;\big|\; \text{存在规则 } a \leftarrow b_1, \dots, b_m \in P \text{ 使 } \{b_1, \dots, b_m\} \subseteq I \bigr\}
+++++
+
+在完备格 stem:[(2^{\mathcal{B}_P}, \subseteq)] 上，stem:[T_P] 单调且保持可数升链的并集（stem:[\omega]-continuous）。根据 Knaster–Tarski 定理 cite:[tarski1955lattice] 与 van Emden–Kowalski 定理 cite:[vanemden1976semantics]，stem:[T_P] 存在唯一最小不动点 stem:[\mathrm{lfp}(T_P) = \bigcup_{k \ge 0} T_P^k(\emptyset)]，这正是正程序 stem:[P] 的最小 Herbrand 模型。
+
+将直接后果算子自然推广到含 `not` 的常规程序时，stem:[a \in T_P(I)] 要求存在一条以 stem:[a] 为头的规则使正文字全在 stem:[I] 中、负文字中的原子全不在 stem:[I] 中；增加已知为真的原子可能使负文字失效，stem:[T_P] 因此不再单调。Gelfond 与 Lifschitz 的做法是固定一个候选双值解释 stem:[I \subseteq \mathcal{B}_P]，先构造程序关于 stem:[I] 的 **reduct**，得到正程序 stem:[P^I] cite:[gelfond1988stable]：
+
+. 删去规则体中含有 stem:[\mathsf{not}\; c]（stem:[c \in I]）的规则；
+. 删去其余规则体中的所有负文字。
+
+注意此时常规程序的单步后果恰好写作 stem:[T_P(I) = T_{P^I}(I)]。改对正程序 stem:[P^I] 求最小不动点，即得双值 **Gelfond–Lifschitz 算子** stem:[\Gamma_P : 2^{\mathcal{B}_P} \to 2^{\mathcal{B}_P}]：
+
+++++
+\begin{equation}\label{eq:gl-op}
+\Gamma_P(I) \triangleq \mathrm{lfp}(T_{P^I})
+\end{equation}
+++++
+
+如果 stem:[I_1 \subseteq I_2]，那么 stem:[P^{I_2}] 保留的规则不超过 stem:[P^{I_1}]，即 stem:[P^{I_2} \subseteq P^{I_1}]。由此可得对任意 stem:[X \subseteq \mathcal{B}_P] 都有 stem:[T_{P^{I_2}}(X) \subseteq T_{P^{I_1}}(X)]，进而其最小不动点满足 stem:[\Gamma_P(I_2) \subseteq \Gamma_P(I_1)]。因此，stem:[\Gamma_P] 是完备格 stem:[(2^{\mathcal{B}_P}, \subseteq)] 上的**反单调**（anti-monotonic）算子。
+
+双值解释 stem:[I \subseteq \mathcal{B}_P] 称为 stem:[P] 的**双值稳定模型**（two-valued stable model，又称 answer set），当且仅当 stem:[I = \Gamma_P(I)]。由 stem:[\Gamma_P] 的反单调性，可直接推出双值稳定模型的两条基本性质：第一，所有双值稳定模型在包含关系 stem:[\subseteq] 下构成反链（antichain），因为如果两个稳定模型满足 stem:[I_1 \subseteq I_2]，由反单调性立刻得到 stem:[I_2 = \Gamma_P(I_2) \subseteq \Gamma_P(I_1) = I_1]；第二，与单调算子不同，完备格上的反单调算子不保证存在不动点，也不保证不动点唯一。两个最小例子就足以说明问题：
+
+* 奇负环 `p :- not p.`：stem:[\Gamma(\emptyset) = \{p\}]，stem:[\Gamma(\{p\}) = \emptyset]，没有双值稳定模型；
+* 偶负环 `a :- not b. b :- not a.`：stem:[\Gamma(\{a\}) = \{a\}]，stem:[\Gamma(\{b\}) = \{b\}]，存在两个不可比的双值稳定模型。
+
+一般地，对任意常规程序 stem:[P]，只要把反单调算子 stem:[\Gamma_P] 连续复合两次，得到的双值算子 stem:[\Gamma_P^2 = \Gamma_P \circ \Gamma_P] 就重新成为单调算子。下面从三值稳定模型的原始定义出发，证明上述三值语义都可以完全用 stem:[\Gamma_P] 与 stem:[\Gamma_P^2] 的不动点结构来刻画。
+
+== 将三值稳定模型归约到双值算子
+
+=== 三值解释、区间坐标与两种偏序
+
+将真值集合扩展为 stem:[\mathbf{3} = \{\mathbf{f}, \mathbf{u}, \mathbf{t}\}]，分别表示假、未知（未定义）与真。一个三值解释（又称部分解释）通常写作一对不相交的原子子集 stem:[M = \langle T, F \rangle]，其中 stem:[T \subseteq \mathcal{B}_P] 为真原子集合，stem:[F \subseteq \mathcal{B}_P] 为假原子集合，满足一致性条件 stem:[T \cap F = \emptyset]；其余原子构成未定义集合 stem:[U \triangleq \mathcal{B}_P \setminus (T \cup F)]。
+
+为了后文与双值算子对应，记补集为 stem:[\overline{X} \triangleq \mathcal{B}_P \setminus X]，并引入等价的**区间坐标**：令 stem:[S \triangleq \overline{F} = T \cup U] 表示所有“非假”（可能为真）的原子集合。一致性条件 stem:[T \cap F = \emptyset] 恰好等价于 stem:[T \subseteq S]，未定义集合就是差集 stem:[U = S \setminus T]。于是每个三值解释 stem:[M = \langle T, F \rangle] 都可以唯一表示为双值格中的闭区间 stem:[(T, S)]（stem:[T \subseteq S]），下界 stem:[T] 给出确定为真的原子，上界 stem:[S] 给出可能为真的原子。当且仅当 stem:[T = S]（即 stem:[U = \emptyset]）时，stem:[M] 成为双值（完全）解释。
+
+在 stem:[\mathbf{3}^{\mathcal{B}_P}] 上有两条来自 bilattice 理论的标准偏序 cite:[ginsberg1986multivalued,fitting1991bilattices,fitting2020bilattice]：
+
+* **真值序**（truth order）stem:[\le_t]：在单个原子上取 stem:[\mathbf{f} <_t \mathbf{u} <_t \mathbf{t}]，逐点推广到解释即为
++
+++++
+\begin{equation}\label{eq:truth-order}
+\langle T_1, F_1 \rangle \le_t \langle T_2, F_2 \rangle
+\iff T_1 \subseteq T_2 \;\land\; F_2 \subseteq F_1
+\iff T_1 \subseteq T_2 \;\land\; S_1 \subseteq S_2
+\end{equation}
+++++
++
+在 stem:[\le_t] 下，stem:[\mathbf{3}^{\mathcal{B}_P}] 构成完备格，底元为全假解释 stem:[\bot_t = \langle \emptyset, \mathcal{B}_P \rangle]（区间 stem:[(\emptyset, \emptyset)]），顶元为全真解释 stem:[\top_t = \langle \mathcal{B}_P, \emptyset \rangle]。
+* **知识序**（knowledge / information order）stem:[\le_k]：在单个原子上取 stem:[\mathbf{u} <_k \mathbf{t}] 与 stem:[\mathbf{u} <_k \mathbf{f}]（stem:[\mathbf{t}] 与 stem:[\mathbf{f}] 不可比），逐点推广即为
++
+++++
+\begin{equation}\label{eq:knowledge-order}
+\langle T_1, F_1 \rangle \le_k \langle T_2, F_2 \rangle
+\iff T_1 \subseteq T_2 \;\land\; F_1 \subseteq F_2
+\iff T_1 \subseteq T_2 \;\land\; S_2 \subseteq S_1
+\end{equation}
+++++
++
+从区间坐标来看，知识增长正是区间收缩：下界 stem:[T] 扩大、上界 stem:[S] 缩小，未知集合 stem:[U = S \setminus T] 随之缩小。在 stem:[\le_k] 下，底元为全未知解释 stem:[\bot_k = \langle \emptyset, \emptyset \rangle]（区间 stem:[(\emptyset, \mathcal{B}_P)]），每个双值解释都是极大元；注意 stem:[\mathbf{t}] 与 stem:[\mathbf{f}] 没有上界，因此 stem:[(\mathbf{3}^{\mathcal{B}_P}, \le_k)] 并不是完备格。
+
+=== Przymusinski 的三值 Reduct 与核心分解定理
+
+Przymusinski 把 Gelfond–Lifschitz reduct 推广到三值解释 stem:[M = \langle T, F \rangle]（记 stem:[S = \overline{F}]）cite:[przymusinski1990wellfounded]：将 stem:[P] 中每条规则体内的负文字 stem:[\mathsf{not}\; c] 替换为真值常量——当 stem:[c \in F]（即 stem:[c \notin S]）时替换为 stem:[\mathbf{t}]，当 stem:[c \in T] 时替换为 stem:[\mathbf{f}]，当 stem:[c \in U]（即 stem:[c \in S \setminus T]）时替换为 stem:[\mathbf{u}]。由此得到不含否定的非负三值程序 stem:[P / M]。
+
+在真值序 stem:[\le_t] 下，给定三值解释 stem:[N]，规则体 stem:[B = b_1, \dots, b_m, v_1, \dots, v_n]（stem:[v_j \in \{\mathbf{f}, \mathbf{u}, \mathbf{t}\}]）的真值定义为其中所有正文字与常量的 stem:[\le_t]-最小值（空规则体取 stem:[\mathbf{t}]）。由此定义非负程序 stem:[P / M] 的三值直接后果算子 stem:[\Phi_{P/M} : \mathbf{3}^{\mathcal{B}_P} \to \mathbf{3}^{\mathcal{B}_P}]：它将解释 stem:[N] 映为新的解释 stem:[\Phi_{P/M}(N)]，使每个原子 stem:[a] 取所有以 stem:[a] 为头的规则体真值的 stem:[\le_t]-上确界（如果没有此类规则，则取 stem:[\mathbf{f}]）。因为 stem:[P / M] 不含否定，stem:[\Phi_{P/M}] 在完备格 stem:[(\mathbf{3}^{\mathcal{B}_P}, \le_t)] 上单调，存在唯一的 stem:[\le_t]-最小不动点，记作
+
+[stem]
+++++
+\Psi_P(M) \triangleq \mathrm{lfp}_{\le_t}(\Phi_{P/M})
+++++
+
+即 stem:[P / M] 的唯一 stem:[\le_t]-最小三值模型。如果 stem:[M = \Psi_P(M)]，就称 stem:[M] 是 stem:[P] 的**三值稳定模型**（three-valued stable model，文献中也称 partial stable model）cite:[przymusinski1990wellfounded,sacca1990stable]。
+
+表面上看，计算 stem:[\Psi_P(M)] 需要在三值格上求最小模型。但如果改用区间坐标，stem:[\Phi_{P/M}] 的求值就会完全分解为两个独立的双值正程序推导。
+
+**定理 1（算子分解）**：对任意三值解释 stem:[M = \langle T, F \rangle]（令 stem:[S = \overline{F}]），都有
+
+++++
+\begin{equation}\label{eq:psi-decomp}
+\Psi_P(\langle T, F \rangle) = \bigl\langle \Gamma_P(S),\; \overline{\Gamma_P(T)} \bigr\rangle
+\end{equation}
+++++
+
+用区间坐标改写，即 stem:[\widetilde{\Psi}_P(T, S) = \bigl(\Gamma_P(S),\; \Gamma_P(T)\bigr)]。
+
+**证明**：先对任意三值解释 stem:[N = \langle A, \overline{B} \rangle]（区间坐标为 stem:[(A, B)]，满足 stem:[A \subseteq B]）计算 stem:[\Phi_{P/M}(N)]。因为三值链 stem:[\mathbf{3} = \{\mathbf{f} <_t \mathbf{u} <_t \mathbf{t}\}] 只有三个元素，即使以 stem:[a] 为头的规则有无穷多条，这些规则体真值的 stem:[\le_t]-上确界等于 stem:[\mathbf{t}]（或不低于 stem:[\mathbf{u}]），仍当且仅当至少存在一条规则体取值为 stem:[\mathbf{t}]（或不低于 stem:[\mathbf{u}]）。逐条检查 stem:[P / M] 中的规则 stem:[a \leftarrow b_1, \dots, b_m, v_1, \dots, v_n] 在 stem:[N] 下的求值：
+
+* 规则体取值为 stem:[\mathbf{t}]，当且仅当每个常量 stem:[v_j = \mathbf{t}]（即对应的每个原负文字都满足 stem:[c_j \notin S]，等价于规则 stem:[a \leftarrow b_1, \dots, b_m] 保留在双值 reduct stem:[P^S] 中），并且每个正文字都满足 stem:[b_i \in A]。因此 stem:[\Phi_{P/M}(N)] 的真原子集合恰好是 stem:[T_{P^S}(A)]。
+* 规则体取值不低于 stem:[\mathbf{u}]，当且仅当没有任何常量满足 stem:[v_j = \mathbf{f}]（即对应的每个原负文字都满足 stem:[c_j \notin T]，等价于规则 stem:[a \leftarrow b_1, \dots, b_m] 保留在双值 reduct stem:[P^T] 中），并且每个正文字都满足 stem:[b_i \in B]。因此 stem:[\Phi_{P/M}(N)] 的非假原子集合恰好是 stem:[T_{P^T}(B)]。
+
+也就是说，对任意 stem:[N = \langle A, \overline{B} \rangle \in \mathbf{3}^{\mathcal{B}_P}]，算子 stem:[\Phi_{P/M}] 逐分量分裂为
+
+[stem]
+++++
+\Phi_{P/M}(\langle A, \overline{B} \rangle) = \bigl\langle T_{P^S}(A),\; \overline{T_{P^T}(B)} \bigr\rangle
+++++
+
+由 \eqref{eq:truth-order} 可知，stem:[\langle A, \overline{B} \rangle] 是 stem:[\Phi_{P/M}] 的不动点，当且仅当 stem:[A = T_{P^S}(A)]、stem:[B = T_{P^T}(B)] 且 stem:[A \subseteq B]。一方面，任何不动点 stem:[\langle A, \overline{B} \rangle] 都满足 stem:[\Gamma_P(S) = \mathrm{lfp}(T_{P^S}) \subseteq A] 与 stem:[\Gamma_P(T) = \mathrm{lfp}(T_{P^T}) \subseteq B]，即 stem:[\langle \Gamma_P(S), \overline{\Gamma_P(T)} \rangle \le_t \langle A, \overline{B} \rangle]；另一方面，因为 stem:[T \subseteq S] 且 stem:[\Gamma_P] 反单调，必然有 stem:[\Gamma_P(S) \subseteq \Gamma_P(T)]，所以 stem:[\langle \Gamma_P(S), \overline{\Gamma_P(T)} \rangle] 是合法的三值解释，并且确实是 stem:[\Phi_{P/M}] 的不动点。因此 stem:[\mathrm{lfp}_{\le_t}(\Phi_{P/M}) = \langle \Gamma_P(S), \overline{\Gamma_P(T)} \rangle]（此外，因正程序规则体有限，stem:[T_{P^S}] 与 stem:[T_{P^T}] 都是 stem:[\omega]-continuous 的，从 stem:[\bot_t] 出发迭代 stem:[\omega] 步即可到达这一最小不动点）。stem:[\square]
+
+将 \eqref{eq:psi-decomp} 代入不动点条件 stem:[M = \Psi_P(M)]，区间坐标 stem:[(T, S)] 满足
+
+++++
+\begin{equation}\label{eq:alt-pair}
+T = \Gamma_P(S), \qquad S = \Gamma_P(T), \qquad T \subseteq S
+\end{equation}
+++++
+
+由第二式可知，stem:[T] 已经唯一确定了 stem:[S]（从而也唯一确定了 stem:[F = \overline{S} = \overline{\Gamma_P(T)}]）。消去 stem:[S]，立刻得到三值稳定模型与双值不动点之间的双射 cite:[vangelder1993alternating,baral1993dualities,you1995equivalence]：
+
+++++
+\begin{equation}\label{eq:3sm-gamma2}
+M = \langle T, F \rangle \text{ 是 } P \text{ 的三值稳定模型}
+\iff T = \Gamma_P^2(T) \;\land\; T \subseteq \Gamma_P(T) \;\land\; F = \overline{\Gamma_P(T)}
+\end{equation}
+++++
+
+\eqref{eq:3sm-gamma2} 是全篇的核心结论：一个三值稳定模型完全由真原子集合 stem:[T] 决定，而 stem:[T] 恰好是双值单调算子 stem:[\Gamma_P^2] 的不动点，且满足一致性条件 stem:[T \subseteq \Gamma_P(T)]。特别地，要求未定义集为空（stem:[S = T]）等价于 stem:[T = \Gamma_P(T)]，此时三值稳定模型正好成为双值稳定模型。在前一篇关于 link:/blog/data-types-with-negation/[带否定数据类型]的笔记里，Chu 空间语义退化到布尔格后出现的两个更新分量（正向取 stem:[\Gamma(\overline{Y^-})]，负向取 stem:[\overline{\Gamma(Y^{ + })}]），对应的正是 \eqref{eq:psi-decomp}。
+
+== stem:[\mathrm{Fix}(\Gamma_P^2)] 的格结构与一致性的边界
+
+=== 完备格上的对合、不可比不动点与四值延拓
+
+既然三值稳定模型对应 stem:[\Gamma_P^2] 的部分不动点，很自然会追问：stem:[\Gamma_P^2] 的全体双值不动点构成什么结构，那些不满足 stem:[I \subseteq \Gamma_P(I)] 的不动点又代表什么？
+
+记 stem:[\Gamma_P^2] 的全体不动点集合为
+
+[stem]
+++++
+\mathrm{Fix}(\Gamma_P^2) \triangleq \bigl\{ I \subseteq \mathcal{B}_P \;\big|\; \Gamma_P^2(I) = I \bigr\}
+++++
+
+因为 stem:[\Gamma_P^2] 在完备格 stem:[(2^{\mathcal{B}_P}, \subseteq)] 上单调，根据 Knaster–Tarski 定理，stem:[(\mathrm{Fix}(\Gamma_P^2), \subseteq)] 自身是一个非空完备格（不过其格上确界与下确界一般不同于集合的并与交，后文的五元格例子会直接体现这一点）。进一步看 stem:[\Gamma_P] 在 stem:[\mathrm{Fix}(\Gamma_P^2)] 上的作用：如果 stem:[I \in \mathrm{Fix}(\Gamma_P^2)]，那么
+
+[stem]
+++++
+\Gamma_P^2(\Gamma_P(I)) = \Gamma_P(\Gamma_P^2(I)) = \Gamma_P(I)
+++++
+
+所以 stem:[\Gamma_P] 把 stem:[\mathrm{Fix}(\Gamma_P^2)] 映回自身，且满足 stem:[\Gamma_P(\Gamma_P(I)) = I] 并反转包含序。也就是说，stem:[\Gamma_P] 是完备格 stem:[\mathrm{Fix}(\Gamma_P^2)] 上的一个**序反转对合**（order-reversing involution）。
+
+按照不动点 stem:[I \in \mathrm{Fix}(\Gamma_P^2)] 与其对偶点 stem:[\Gamma_P(I)] 之间的包含关系，stem:[\mathrm{Fix}(\Gamma_P^2)] 可以划分为互不相交的四类：
+
+. **严格一致不动点**（stem:[I \subsetneq \Gamma_P(I)]）：对应带有未定义原子的不完全三值稳定模型 stem:[\langle I, \overline{\Gamma_P(I)} \rangle]，未定义集 stem:[\Gamma_P(I) \setminus I] 非空。
+. **自对偶不动点**（stem:[I = \Gamma_P(I)]）：位于对合对称轴上，对应双值（完全）稳定模型。
+. **严格过定义不动点**（stem:[\Gamma_P(I) \subsetneq I]）：第一类一致不动点的对偶上界。如果强行沿用 stem:[\langle I, \overline{\Gamma_P(I)} \rangle] 来解释，stem:[I \cap \overline{\Gamma_P(I)} = I \setminus \Gamma_P(I) \neq \emptyset]，相当于把原本未知的原子改判为“既真又假”的矛盾值。
+. **不可比不动点**（stem:[I \not\subseteq \Gamma_P(I)] 且 stem:[\Gamma_P(I) \not\subseteq I]，记作 stem:[I \parallel \Gamma_P(I)]）：这一类最容易被忽略。直觉上容易误以为 stem:[\mathrm{Fix}(\Gamma_P^2)] 中的元素总能两两配成“下界 stem:[\subseteq] 上界”的对偶对，只要把每对的较小者挑出来就能穷尽全体三值稳定模型。
+
+最小反例只需要三条规则。考虑程序 stem:[P_0]：
+
+[source,prolog]
+----
+a :- not b.
+b :- not a.
+c :- not c.
+----
+
+计算 stem:[\Gamma_{P_0}] 在 stem:[\{c\}] 与 stem:[\{a, b\}] 上的取值：
+
+* 对 stem:[I = \{c\}]，reduct stem:[P_0^{\{c\}}] 删去 `c :- not c.`，保留 `a.` 与 `b.`，因此 stem:[\Gamma_{P_0}(\{c\}) = \{a, b\}]；
+* 对 stem:[I = \{a, b\}]，reduct stem:[P_0^{\{a, b\}}] 删去前两条规则，保留 `c.`，因此 stem:[\Gamma_{P_0}(\{a, b\}) = \{c\}]。
+
+于是 stem:[\{c\}] 与 stem:[\{a, b\}] 都是 stem:[\Gamma_{P_0}^2] 的双值不动点，却互不包含。对 stem:[P_0] 而言，stem:[\Gamma_{P_0}^2] 恰好是 stem:[2^{\{a, b, c\}}] 上的恒等映射，全部 8 个子集都是不动点，其中只有 stem:[\emptyset, \{a\}, \{b\}] 满足一致性条件 stem:[I \subseteq \Gamma_{P_0}(I)]；stem:[\{a, c\}, \{b, c\}, \{a, b, c\}] 是对应的过定义对偶点；而 stem:[\{c\}] 与 stem:[\{a, b\}] 彼此对偶且不可比。
+
+如果去掉一致性约束 stem:[T \cap F = \emptyset]（即去掉 stem:[T \subseteq S]），允许任意子集对 stem:[\langle T, F \rangle \in 2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}] 作为解释，就进入 Belnap 四值逻辑 stem:[\mathcal{FOUR} = \{\mathbf{f}, \mathbf{u}, \mathbf{t}, \mathbf{k}\}] cite:[belnap1977useful,fitting1991bilattices]：原子 stem:[a \in T \cap F = T \setminus S] 赋值为矛盾（过定义）真值 stem:[\mathbf{k}]，stem:[a \notin T \cup F = S \setminus T] 赋值为未知 stem:[\mathbf{u}]。在四值双格 stem:[\mathcal{FOUR}] 中，真值序满足 stem:[\mathbf{f} <_t \mathbf{u}, \mathbf{k} <_t \mathbf{t}]（stem:[\mathbf{u}] 与 stem:[\mathbf{k}] 不可比），知识序满足 stem:[\mathbf{u} <_k \mathbf{t}, \mathbf{f} <_k \mathbf{k}]；在坐标 stem:[(T, S)]（stem:[S = \overline{F}]）下，stem:[(\mathcal{FOUR}^{\mathcal{B}_P}, \le_t)] 正是乘积完备格 stem:[(2^{\mathcal{B}_P}, \subseteq) \times (2^{\mathcal{B}_P}, \subseteq)]，而 stem:[(\mathcal{FOUR}^{\mathcal{B}_P}, \le_k) \cong (2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}, \subseteq \times \subseteq)] 同样成为完备格（顶元为全矛盾解释 stem:[\langle \mathcal{B}_P, \mathcal{B}_P \rangle]）。四值否定交换 stem:[\mathbf{t} \leftrightarrow \mathbf{f}] 并保持 stem:[\mathbf{u}] 与 stem:[\mathbf{k}] 不变（即对非假分量和真分量对称处理），因此构造四值 reduct stem:[P / M] 时，定理 1 的逐分量分解 stem:[\Phi_{P/M}(\langle A, \overline{B} \rangle) = \langle T_{P^S}(A), \overline{T_{P^T}(B)} \rangle] 与 stem:[\widetilde{\Psi}_P(T, S) = (\Gamma_P(S), \Gamma_P(T))] 无需条件 stem:[T \subseteq S] 便原样成立。
+
+回到 stem:[P_0] 的那对不可比不动点，stem:[\langle T, F \rangle = \langle \{c\}, \overline{\{a, b\}} \rangle = \langle \{c\}, \{c\} \rangle] 把 stem:[c] 赋值为 stem:[\mathbf{k}]、把 stem:[a, b] 赋值为 stem:[\mathbf{u}]；其对偶点 stem:[\langle T, F \rangle = \langle \{a, b\}, \{a, b\} \rangle] 则把 stem:[a, b] 赋值为 stem:[\mathbf{k}]、把 stem:[c] 赋值为 stem:[\mathbf{u}]。在四值逻辑下，算子方程 stem:[\widetilde{\Psi}_P(T, S) = (T, S)] 等价于 stem:[T = \Gamma_P^2(T)] 且 stem:[S = \Gamma_P(T)]，没有任何附加限制。因此，stem:[\mathrm{Fix}(\Gamma_P^2)] 的全体元素与**四值稳定模型**一一对应 cite:[fitting1991bilattices,fitting2002fixpoint]；加上一致性条件 stem:[I \subseteq \Gamma_P(I)] 筛选出全体三值稳定模型；再加强为完全性条件 stem:[I = \Gamma_P(I)] 则筛选出全体双值稳定模型。
+
+=== 三值稳定模型上的序化归
+
+将一致不动点集合记为
+
+++++
+\begin{equation}\label{eq:consistent-fix}
+\mathcal{C}_P \triangleq \bigl\{ I \in \mathrm{Fix}(\Gamma_P^2) \;\big|\; I \subseteq \Gamma_P(I) \bigr\}
+\end{equation}
+++++
+
+在把三值稳定模型映为 stem:[\mathcal{C}_P] 的双射下，三值空间里的知识序 \eqref{eq:knowledge-order} 与真值序 \eqref{eq:truth-order} 具有如下直接性质。
+
+**命题 1（知识序的化归与真值序反链性）**：设 stem:[M_1 = \langle T_1, F_1 \rangle] 与 stem:[M_2 = \langle T_2, F_2 \rangle] 是 stem:[P] 的两个三值稳定模型，则以下三项等价：
+
+++++
+\begin{equation}\label{eq:order-collapse}
+M_1 \le_k M_2 \iff T_1 \subseteq T_2 \iff F_1 \subseteq F_2
+\end{equation}
+++++
+
+进一步，所有三值稳定模型在真值序 stem:[\le_t] 下两两不可比（构成反链）。
+
+**证明**：如果 stem:[T_1 \subseteq T_2]，由 stem:[\Gamma_P] 反单调得到 stem:[\Gamma_P(T_2) \subseteq \Gamma_P(T_1)]，取补集就有 stem:[F_1 = \overline{\Gamma_P(T_1)} \subseteq \overline{\Gamma_P(T_2)} = F_2]。反过来，如果 stem:[F_1 \subseteq F_2]，则 stem:[\overline{F_2} \subseteq \overline{F_1}]，由 \eqref{eq:alt-pair} 与 stem:[\Gamma_P] 反单调得到 stem:[T_1 = \Gamma_P(\overline{F_1}) \subseteq \Gamma_P(\overline{F_2}) = T_2]。结合知识序定义 \eqref{eq:knowledge-order}（stem:[M_1 \le_k M_2 \iff T_1 \subseteq T_2 \land F_1 \subseteq F_2]），三项等价关系 \eqref{eq:order-collapse} 得证。至于真值序，如果 stem:[M_1 \le_t M_2]，按 \eqref{eq:truth-order} 有 stem:[T_1 \subseteq T_2] 且 stem:[F_2 \subseteq F_1]；由刚证得的等价关系，前者又推出 stem:[F_1 \subseteq F_2]，所以 stem:[F_1 = F_2]，进而 stem:[T_1 = \Gamma_P(\overline{F_1}) = \Gamma_P(\overline{F_2}) = T_2]，即 stem:[M_1 = M_2]。stem:[\square]
+
+\eqref{eq:order-collapse} 把三值稳定模型上的知识序 stem:[\le_k] 与双值子集包含序 stem:[\subseteq] 等同起来：在双射 stem:[I \mapsto \langle I, \overline{\Gamma_P(I)} \rangle] 下，stem:[(\mathcal{C}_P, \subseteq)] 与全体三值稳定模型按 stem:[\le_k] 构成的偏序集同构。于是，在三值稳定模型中寻找 stem:[\le_k]-最小元与 stem:[\le_k]-极大元，就完全化归为在 stem:[\mathcal{C}_P] 中寻找 stem:[\subseteq]-最小元与 stem:[\subseteq]-极大元，分别对应良基模型与正则模型。
+
+== 良基模型：stem:[\Gamma_P^2] 的极值不动点与 Unfounded Set
+
+=== 最小与最大不动点的对偶配对
+
+既然 stem:[\mathrm{Fix}(\Gamma_P^2)] 是完备格，就一定存在最小元与最大元，分别记为
+
+[stem]
+++++
+L \triangleq \mathrm{lfp}(\Gamma_P^2), \qquad G \triangleq \mathrm{gfp}(\Gamma_P^2)
+++++
+
+因为 stem:[\Gamma_P] 是 stem:[\mathrm{Fix}(\Gamma_P^2)] 上的序反转双射，必然把最小元映为最大元、把最大元映为最小元，即
+
+++++
+\begin{equation}\label{eq:lfp-gfp-dual}
+\Gamma_P(L) = G, \qquad \Gamma_P(G) = L
+\end{equation}
+++++
+
+同时，在非空完备格 stem:[\mathrm{Fix}(\Gamma_P^2)] 中最小不动点总是包含于最大不动点（stem:[L \subseteq G]）；结合 \eqref{eq:lfp-gfp-dual} 即有 stem:[L \subseteq \Gamma_P(L)]，因此 stem:[L] 自动满足一致性条件（即 stem:[L \in \mathcal{C}_P]），对应一个必然存在的三值稳定模型：
+
+++++
+\begin{equation}\label{eq:wfm-def}
+M_{\mathrm{wf}} \triangleq \bigl\langle L,\; \overline{G} \bigr\rangle = \bigl\langle \mathrm{lfp}(\Gamma_P^2),\; \overline{\mathrm{gfp}(\Gamma_P^2)} \bigr\rangle
+\end{equation}
+++++
+
+对于 stem:[P] 的任意三值稳定模型 stem:[M = \langle T, F \rangle]（记 stem:[S = \overline{F}]），由于 stem:[T] 与 stem:[S] 都属于 stem:[\mathrm{Fix}(\Gamma_P^2)] 且 stem:[T \subseteq S]，由 stem:[L] 与 stem:[G] 的极值性直接得到包含关系：
+
+++++
+\begin{equation}\label{eq:wf-sandwich}
+L \subseteq T \subseteq S \subseteq G
+\end{equation}
+++++
+
+结合 \eqref{eq:order-collapse}，\eqref{eq:wf-sandwich} 表明 stem:[M_{\mathrm{wf}}] 是 stem:[P] 在知识序 stem:[\le_k] 下的唯一最小三值稳定模型 cite:[przymusinski1990wellfounded]。这一包含关系还给出一个充分条件：如果 stem:[M_{\mathrm{wf}}] 恰好是完全模型（即 stem:[L = G]），由 \eqref{eq:wf-sandwich} 立刻得到 stem:[T = S = L]，说明 stem:[M_{\mathrm{wf}} = \langle L, \overline{L} \rangle] 是 stem:[P] 唯一的三值稳定模型，且对应唯一的双值稳定模型 stem:[L]（不含负环依赖的分层程序 stratified program 都属于这一情形）。
+
+=== 交替不动点迭代与 Unfounded Set 的等价性
+
+在计算上，\eqref{eq:wfm-def} 对应的正是 Van Gelder 提出的**交替不动点**（alternating fixpoint）迭代 cite:[vangelder1993alternating]：从 stem:[T_0 = \emptyset] 出发，交替施加 stem:[\Gamma_P]，得到两条单调序列
+
+[stem]
+++++
+\begin{aligned}
+T_0 &= \emptyset \;\subseteq\; T_1 = \Gamma_P^2(\emptyset) \;\subseteq\; T_2 = \Gamma_P^4(\emptyset) \;\subseteq\; \dots \\
+S_0 &= \Gamma_P(\emptyset) \;\supseteq\; S_1 = \Gamma_P(T_1) \;\supseteq\; S_2 = \Gamma_P(T_2) \;\supseteq\; \dots
+\end{aligned}
+++++
+
+其中 stem:[T_k] 不断累积必然为真的原子，stem:[S_k] 不断收紧可能为真的上界（等价地，假原子集合 stem:[F_k = \overline{S_k}] 单调递增）。对于有限接地程序，每次求 stem:[\Gamma_P] 只需关于接地程序规模 stem:[|P|] 的线性时间，严格升链长度至多为 stem:[|\mathcal{B}_P|]，因此整个迭代在多项式时间内收敛到 stem:[(L, G)]；对于无穷程序，因为 stem:[\Gamma_P^2] 一般只保持单调而不再保持 stem:[\omega]-连续性，需要沿超穷序数在极限步取并集（stem:[T_\lambda = \bigcup_{\alpha < \lambda} T_\alpha]），序列同样收敛到 stem:[L = \mathrm{lfp}(\Gamma_P^2)]，再施加一次 stem:[\Gamma_P] 就得到 stem:[G]。
+
+为什么 \eqref{eq:wfm-def} 与 Van Gelder、Ross 和 Schlipf 借助 **unfounded set** 定义的原始**良基模型**完全重合 cite:[vangelder1991wellfounded,przymusinski1990wellfounded,vangelder1993alternating]？为了使原算子在完备格上良定，按原文献的处理，在四值完备格 stem:[(2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}, \le_k)] 上（即对任意序对 stem:[M = \langle T, F \rangle]，暂不要求 stem:[T \cap F = \emptyset]）定义如下概念。
+
+给定 stem:[M = \langle T, F \rangle \in 2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}]，如果原子子集 stem:[X \subseteq \mathcal{B}_P] 对每个 stem:[a \in X] 及 stem:[P] 中每条以 stem:[a] 为头的规则 stem:[a \leftarrow b_1, \dots, b_m, \mathsf{not}\; c_1, \dots, \mathsf{not}\; c_n] 都至少满足以下条件之一，就称 stem:[X] 是关于 stem:[M] 的 unfounded set：
+
+. 规则体已在 stem:[M] 下被证伪，即存在正文字 stem:[b_i \in F] 或负文字中的原子 stem:[c_j \in T]；
+. 存在正文字 stem:[b_i \in X]（依赖链停留在 stem:[X] 内部，无法获得良基支撑）。
+
+空集真空满足上述条件，且 unfounded set 在任意并集下封闭，因此存在关于 stem:[M] 的最大 unfounded set，记为 stem:[U_P(M)]（它收集将被判为假的原子，注意与前文的未定义集 stem:[U] 区分）。原始良基算子定义为 stem:[W_P(\langle T, F \rangle) \triangleq \langle T_P^*(M), U_P(M) \rangle]，其中 stem:[T_P^*(M)] 由所有这样的原子 stem:[a] 组成：stem:[P] 中存在一条以 stem:[a] 为头的规则，其正文字全在 stem:[T] 中，负文字中的原子全在 stem:[F] 中。在 reduct stem:[P^{\overline{F}}] 里，一条规则得以保留当且仅当其所有负文字中的原子 stem:[c_j \notin \overline{F}]（即 stem:[c_j \in F]），所以 stem:[T_P^*(\langle T, F \rangle) = T_{P^{\overline{F}}}(T)]。
+
+容易看出，当 stem:[T] 与 stem:[F] 同时扩大时，stem:[T_P^*] 满足推导的条件变宽，unfounded set 的条件 1 也变宽（原有的 unfounded set 保持 unfounded），因此 stem:[W_P] 在四值完备格 stem:[(2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}, \le_k)] 上单调。根据 Knaster–Tarski 定理，stem:[W_P] 存在唯一的 stem:[\le_k]-最小不动点 stem:[M^* = \mathrm{lfp}_{\le_k}(W_P)]，这就是原始定义下的良基模型。把 stem:[W_P] 定义在四值完备格而非三值空间 stem:[\mathbf{3}^{\mathcal{B}_P}] 上是必要的，因为 stem:[W_P] 对一般一致输入并不保持一致性：例如对单规则程序 `p :- p.`，输入一致三值解释 stem:[\langle \{p\}, \emptyset \rangle] 时有 stem:[T_P^* = \{p\}] 且 stem:[U_P = \{p\}]，输出为矛盾序对 stem:[\langle \{p\}, \{p\} \rangle]。下面的定理 2 会直接证明最小不动点 stem:[M^*] 必然落回一致的三值空间。
+
+连接 stem:[U_P(M)] 与双值算子 stem:[\Gamma_P] 的关键在于如下引理。
+
+**引理 1**：对任意序对 stem:[M = \langle T, F \rangle \in 2^{\mathcal{B}_P} \times 2^{\mathcal{B}_P}]，stem:[\overline{\Gamma_P(T)}] 总是关于 stem:[M] 的 unfounded set，因此有 stem:[\overline{\Gamma_P(T)} \subseteq U_P(M)]。进一步，如果 stem:[F \subseteq \overline{\Gamma_P(T)}]，那么等号成立：
+
+++++
+\begin{equation}\label{eq:unfounded-gamma}
+U_P(\langle T, F \rangle) = \overline{\Gamma_P(T)}
+\end{equation}
+++++
+
+**证明**：先证明 stem:[X = \overline{\Gamma_P(T)}] 是 unfounded set。任取 stem:[a \in X] 与规则 stem:[a \leftarrow b_1, \dots, b_m, \mathsf{not}\; c_1, \dots, \mathsf{not}\; c_n \in P]。如果存在 stem:[c_j \in T]，条件 1 成立；如果所有 stem:[c_j \notin T]，则正规则 stem:[a \leftarrow b_1, \dots, b_m] 保留在 stem:[P^T] 中，因为 stem:[\Gamma_P(T)] 对 stem:[T_{P^T}] 封闭而 stem:[a \notin \Gamma_P(T)]，一定存在某个正文字 stem:[b_i \notin \Gamma_P(T)]，即 stem:[b_i \in X]，条件 2 成立。
+
+再设 stem:[F \subseteq \overline{\Gamma_P(T)}]（即 stem:[F \cap \Gamma_P(T) = \emptyset]），并设 stem:[Y] 是关于 stem:[M] 的任意 unfounded set。我们对 stem:[\Gamma_P(T) = \bigcup_{k \ge 0} T_{P^T}^k(\emptyset)] 的阶段 stem:[k] 归纳证明 stem:[Y \cap T_{P^T}^k(\emptyset) = \emptyset]。当 stem:[k = 0] 时，stem:[T_{P^T}^0(\emptyset) = \emptyset]，结论直接成立；假设第 stem:[k] 步成立，任取 stem:[a \in T_{P^T}^{k+1}(\emptyset)]，则存在规则 stem:[a \leftarrow b_1, \dots, b_m, \mathsf{not}\; c_1, \dots, \mathsf{not}\; c_n \in P] 满足所有 stem:[c_j \notin T] 且所有 stem:[b_i \in T_{P^T}^k(\emptyset)]。由于 stem:[T_{P^T}^k(\emptyset) \subseteq \Gamma_P(T)] 与 stem:[F] 不相交，没有正文字落在 stem:[F] 中；又由归纳假设，也没有正文字落在 stem:[Y] 中。因此这条规则同时违背 unfounded set 的两条条件，从而 stem:[a \notin Y]。归纳得到 stem:[Y \cap \Gamma_P(T) = \emptyset]，即 stem:[Y \subseteq \overline{\Gamma_P(T)}]，因此 stem:[U_P(M) = \overline{\Gamma_P(T)}]。stem:[\square]
+
+前提 stem:[F \subseteq \overline{\Gamma_P(T)}] 不能省去：例如对程序 `a :- b. b.`，如果取一个不合理的三值解释 stem:[M = \langle \emptyset, \{b\} \rangle]，虽然 stem:[\overline{\Gamma_P(\emptyset)} = \emptyset]，但规则 `a :- b.` 的正文字落在 stem:[F] 中，导致 stem:[U_P(M) = \{a\}] 严格包含 stem:[\overline{\Gamma_P(\emptyset)}]。这一前提在下面证明 stem:[M^* = M_{\mathrm{wf}}] 时会自动成立。
+
+**定理 2（良基模型与最小三值稳定模型的重合）**：stem:[\mathrm{lfp}_{\le_k}(W_P) = M_{\mathrm{wf}} = \langle L, \overline{G} \rangle]。
+
+**证明**：一方面，检查 stem:[M_{\mathrm{wf}} = \langle L, \overline{G} \rangle] 是 stem:[W_P] 的不动点。由 \eqref{eq:lfp-gfp-dual} 有 stem:[L = \Gamma_P(G) = \mathrm{lfp}(T_{P^G})]，所以 stem:[T_P^*(M_{\mathrm{wf}}) = T_{P^G}(L) = L]；同时 stem:[\overline{G} = \overline{\Gamma_P(L)}] 满足引理 1 的等号条件，因此 stem:[U_P(M_{\mathrm{wf}}) = \overline{\Gamma_P(L)} = \overline{G}]。由此得到 stem:[W_P(M_{\mathrm{wf}}) = M_{\mathrm{wf}}]，结合 stem:[M^* = \mathrm{lfp}_{\le_k}(W_P)] 的最小性就有 stem:[M^* \le_k M_{\mathrm{wf}}]。
+
+另一方面，将 stem:[M^* = \mathrm{lfp}_{\le_k}(W_P)] 写作 stem:[\langle T^*, F^* \rangle]。因为 stem:[W_P(M^*) = M^*]，由引理 1 前半段（无需附加条件）有 stem:[\overline{\Gamma_P(T^*)} \subseteq U_P(M^*) = F^*]，取补集得到 stem:[\overline{F^*} \subseteq \Gamma_P(T^*)]。再由第一分量 stem:[T^* = T_{P^{\overline{F^*}}}(T^*)] 可知 stem:[T^*] 是 stem:[T_{P^{\overline{F^*}}}] 的不动点，因此 stem:[\Gamma_P(\overline{F^*}) = \mathrm{lfp}(T_{P^{\overline{F^*}}}) \subseteq T^*]。对 stem:[\overline{F^*} \subseteq \Gamma_P(T^*)] 施加反单调算子 stem:[\Gamma_P]，联立上述两式得到
+
+[stem]
+++++
+\Gamma_P^2(T^*) \subseteq \Gamma_P(\overline{F^*}) \subseteq T^*
+++++
+
+这说明 stem:[T^*] 是单调算子 stem:[\Gamma_P^2] 的预不动点。根据 Knaster–Tarski 定理，stem:[L = \mathrm{lfp}(\Gamma_P^2) \subseteq T^*]；再施加反单调的 stem:[\Gamma_P] 得到 stem:[\Gamma_P(T^*) \subseteq \Gamma_P(L) = G]，取补集即 stem:[\overline{G} \subseteq \overline{\Gamma_P(T^*)} \subseteq F^*]。因此 stem:[M_{\mathrm{wf}} \le_k M^*]，合起来就证明了 stem:[M^* = M_{\mathrm{wf}}]。stem:[\square]
+
+从这段证明也可以看出 stem:[W_P] 与 stem:[\Psi_P] 的细微差别：两者在 stem:[\le_k] 下的最小不动点完全重合，但 stem:[W_P] 的一般一致不动点集合可以严格包含三值稳定模型集合。例如对程序 `p :- p. p :- not q. q :- not q.`，解释 stem:[\langle \{p\}, \emptyset \rangle] 满足 stem:[W_P(\langle \{p\}, \emptyset \rangle) = \langle \{p\}, \emptyset \rangle]（规则 `p :- p.` 一步维持了 stem:[p]，而 `p :- not q.` 阻止 stem:[p] 进入 unfounded set），却不是三值稳定模型，因为 stem:[\Gamma_P(\{p, q\}) = \emptyset \neq \{p\}]。
+
+== 正则模型：一致不动点的极大元与存在性
+
+=== 动机与双值不动点刻画
+
+良基语义虽然总有唯一模型且计算代价低，但过于保守（skeptical）：面对偶负环 `a :- not b. b :- not a.`，一律将 stem:[a, b] 判为未知 stem:[\mathbf{u}]，不做任何局部选择。双值稳定语义允许在偶负环上选定 stem:[\{a\}] 或 stem:[\{b\}]，却又过于脆弱——只要程序的无关部分含有一条奇负环 `c :- not c.`（如前文的 stem:[P_0]），整个程序就不再有任何双值稳定模型。
+
+You 与 Yuan 提出的正则模型语义 cite:[you1990three,you1994three] 正好介于两者之间：将无法消解的奇负环局部保留为 stem:[\mathbf{u}]，同时在其余可以自洽确定的部分尽可能多地赋值。严格来说，三值稳定模型 stem:[M] 称为**正则模型**，当且仅当 stem:[M] 是全体三值稳定模型在知识序 stem:[\le_k] 下的极大元（即不存在三值稳定模型 stem:[M'] 满足 stem:[M <_k M']）。在常规逻辑程序上，正则模型与 Saccà 和 Zaniolo 的 **M-stable 模型** cite:[sacca1990stable,sacca1997deterministic] 重合，并在后文讨论的抽象论证框架中对应 preferred extension cite:[dung1995acceptability]。
+
+借助 \eqref{eq:3sm-gamma2}、\eqref{eq:consistent-fix} 与等价关系 \eqref{eq:order-collapse}，正则模型无需任何三值概念，直接用双值算子就能刻画：三值稳定模型 stem:[M = \langle T, \overline{\Gamma_P(T)} \rangle] 是正则模型，当且仅当 stem:[T] 是双值一致不动点集合 stem:[\mathcal{C}_P] 在包含关系 stem:[\subseteq] 下的极大元；等价地，当且仅当假原子集合 stem:[F = \overline{\Gamma_P(T)}] 在所有三值稳定模型的假原子集合中按 stem:[\subseteq] 极大。后一种表述正是 You 与 Yuan 从“极大可辩护负假设集合”（maximal justifiable assumption）出发的原始思路 cite:[you1994three,you1995equivalence]。
+
+=== 可容许集刻画与一般存在性定理
+
+对于有限程序，stem:[\mathcal{C}_P] 有限且至少包含良基模型对应的 stem:[L]，正则模型自然存在。但对包含函数符号的无穷接地程序，集合 stem:[\mathcal{C}_P] 可能是无穷偏序集；因为无穷程序上 stem:[\Gamma_P^2] 一般不再保持升链的并集，stem:[\mathcal{C}_P] 中升链的并集虽满足后不动点不等式 stem:[I^* \subseteq \Gamma_P^2(I^*)]，却未必满足等式 stem:[I^* = \Gamma_P^2(I^*)]，因此未必落在 stem:[\mathcal{C}_P] 中。要证明任意常规逻辑程序（无论有限或无穷）都至少存在一个正则模型，只需将一致不动点条件从等式略微放宽为后不动点不等式。
+
+定义全体双值**可容许集**（admissible set）：
+
+++++
+\begin{equation}\label{eq:admissible}
+\mathcal{A}_P \triangleq \bigl\{ I \subseteq \mathcal{B}_P \;\big|\; I \subseteq \Gamma_P(I) \;\land\; I \subseteq \Gamma_P^2(I) \bigr\}
+\end{equation}
+++++
+
+这两条条件的含义很直接：stem:[I \subseteq \Gamma_P(I)] 保证一致性（假设 stem:[I] 为真时，至少不会把 stem:[I] 中的原子反推为假）；stem:[I \subseteq \Gamma_P^2(I)] 保证自卫性（仅凭 stem:[I] 所能确立的假原子集合 stem:[\overline{\Gamma_P(I)}]，就足以把 stem:[I] 中的全部原子重新推导出来）。由定义直接有 stem:[\mathcal{C}_P \subseteq \mathcal{A}_P]。
+
+**定理 3（可容许集极大元与正则模型的重合及存在性）**：对任意常规逻辑程序 stem:[P]（有限或无穷）：
+
+. stem:[\mathcal{A}_P] 在包含关系 stem:[\subseteq] 下对任意非空升链的并集封闭；
+. stem:[\mathcal{A}_P] 的 stem:[\subseteq]-极大元必然属于 stem:[\mathcal{C}_P]，且 stem:[\mathcal{A}_P] 的 stem:[\subseteq]-极大元集合与 stem:[\mathcal{C}_P] 的 stem:[\subseteq]-极大元集合（即全体正则模型的真原子集合）完全重合；
+. 每个三值稳定模型（特别地，良基模型）都可以沿 stem:[\le_k] 扩展为至少一个正则模型；因此任意常规逻辑程序都至少存在一个正则模型。
+
+**证明**：
+
+（1）设 stem:[\{I_\alpha\}_{\alpha \in \Lambda}] 是 stem:[\mathcal{A}_P] 中的非空 stem:[\subseteq]-链，令 stem:[I^* = \bigcup_{\alpha \in \Lambda} I_\alpha]。先看后不动点条件：对每个 stem:[\alpha]，由 stem:[I_\alpha \subseteq I^*] 及 stem:[\Gamma_P^2] 单调性得到 stem:[I_\alpha \subseteq \Gamma_P^2(I_\alpha) \subseteq \Gamma_P^2(I^*)]，对所有 stem:[\alpha] 取并就得到 stem:[I^* \subseteq \Gamma_P^2(I^*)]。再看一致性条件：任取 stem:[\alpha, \beta \in \Lambda]，令 stem:[I_\gamma] 为两者在链中的较大者，则
+
+[stem]
+++++
+I_\alpha \subseteq I_\gamma \subseteq \Gamma_P(I_\gamma) \subseteq \Gamma_P(I_\beta)
+++++
+
+先固定 stem:[\beta] 对所有 stem:[\alpha] 取并，得到 stem:[I^* \subseteq \Gamma_P(I_\beta)]；两边施加反单调的 stem:[\Gamma_P]，得到 stem:[\Gamma_P^2(I_\beta) \subseteq \Gamma_P(I^*)]。因为 stem:[I_\beta \in \mathcal{A}_P] 满足 stem:[I_\beta \subseteq \Gamma_P^2(I_\beta)]，所以对所有 stem:[\beta] 都有 stem:[I_\beta \subseteq \Gamma_P(I^*)]，再对所有 stem:[\beta] 取并就得到 stem:[I^* \subseteq \Gamma_P(I^*)]。因此 stem:[I^* \in \mathcal{A}_P]。
+
+（2）先证明算子 stem:[\Gamma_P^2] 将 stem:[\mathcal{A}_P] 映入自身：如果 stem:[I \in \mathcal{A}_P]，由 stem:[I \subseteq \Gamma_P^2(I)] 与 stem:[\Gamma_P^2] 单调性立刻得到 stem:[\Gamma_P^2(I) \subseteq \Gamma_P^2(\Gamma_P^2(I))]；同样对 stem:[I \subseteq \Gamma_P(I)] 施加单调算子 stem:[\Gamma_P^2]，一步就得到 stem:[\Gamma_P^2(I) \subseteq \Gamma_P^2(\Gamma_P(I)) = \Gamma_P(\Gamma_P^2(I))]，因此 stem:[\Gamma_P^2(I) \in \mathcal{A}_P]。
+
+于是，如果 stem:[I] 是 stem:[\mathcal{A}_P] 的极大元，由于 stem:[I \subseteq \Gamma_P^2(I) \in \mathcal{A}_P]，必然有 stem:[I = \Gamma_P^2(I)]，即 stem:[I \in \mathcal{C}_P]；又因为 stem:[\mathcal{C}_P \subseteq \mathcal{A}_P]，stem:[I] 在 stem:[\mathcal{C}_P] 中同样极大。反过来，如果 stem:[I] 是 stem:[\mathcal{C}_P] 的极大元，假设存在 stem:[J \in \mathcal{A}_P] 满足 stem:[I \subseteq J]；考虑非空上锥 stem:[\{X \in \mathcal{A}_P \mid J \subseteq X\}]（包含 stem:[J]，且由（1）对非空升链的并集封闭），对其应用 Zorn 引理，得到 stem:[\mathcal{A}_P] 的极大元 stem:[K] 满足 stem:[I \subseteq J \subseteq K]；由前半段可知 stem:[K \in \mathcal{C}_P]，再由 stem:[I] 在 stem:[\mathcal{C}_P] 中的极大性得到 stem:[I = K]，从而 stem:[I = J]，所以 stem:[I] 也是 stem:[\mathcal{A}_P] 的极大元。
+
+（3）任取 stem:[I \in \mathcal{C}_P \subseteq \mathcal{A}_P]（特别可取良基模型对应的 stem:[L]），对非空上锥 stem:[\{X \in \mathcal{A}_P \mid I \subseteq X\}] 应用（1）与 Zorn 引理，得到 stem:[\mathcal{A}_P] 的极大元 stem:[K \supseteq I]，再由（2）可知 stem:[K \in \mathcal{C}_P] 对应一个沿 stem:[\le_k] 扩展 stem:[I] 的正则模型。stem:[\square]
+
+整个证明只用到完备格与反单调性两项公理，不依赖规则体有限性，也不依赖具体程序语法。
+
+=== 易混淆辨析：正则模型（M-stable）与 L-stable 模型
+
+介绍正则模型时，文献中常将其直觉概括为“尽量减少未知原子的三值稳定模型”。这种说法容易把知识序极大（正则模型 / M-stable 模型）与未定义集极小（**L-stable 模型**，least-undefined stable model）混为一谈 cite:[sacca1990stable,eiter1997partial,sacca1997deterministic]。
+
+两者的精确定义并不相同：
+
+* 正则模型（M-stable）：在全体三值稳定模型中按知识序 stem:[\le_k] 取极大元（由 \eqref{eq:order-collapse}，等价于让 stem:[T] 或 stem:[F] 按 stem:[\subseteq] 极大）；
+* L-stable 模型：在全体三值稳定模型中让未定义集 stem:[U = \mathcal{B}_P \setminus (T \cup F)] 按包含关系取极小元（等价于让已确定真假的原子集合 stem:[T \cup F] 按 stem:[\subseteq] 极大）。
+
+由 \eqref{eq:order-collapse}，如果两个三值稳定模型满足 stem:[M_1 <_k M_2]，则必然同时有 stem:[T_1 \subsetneq T_2] 与 stem:[F_1 \subsetneq F_2]（否则任一分量相等都会由 \eqref{eq:order-collapse} 导致 stem:[M_1 = M_2]）；再结合一致性条件 stem:[T_2 \cap F_2 = \emptyset]（任取 stem:[x \in T_2 \setminus T_1]，因为 stem:[F_1 \subseteq F_2]，必有 stem:[x \notin F_1]），可知 stem:[T \cup F] 严格扩张（stem:[T_1 \cup F_1 \subsetneq T_2 \cup F_2]），从而未定义集严格收缩（stem:[U_2 \subsetneq U_1]）。于是，每个 L-stable 模型都是正则模型；又因为任何双值稳定模型都满足 stem:[U = \emptyset]，每个双值稳定模型也都是 L-stable 模型。把前文全部模型类排成一条包含链，关系如下：
+
+++++
+\begin{equation}\label{eq:hierarchy}
+\text{双值稳定模型}
+\;\subseteq\; \text{L-stable 模型}
+\;\subseteq\; \text{正则模型 (M-stable)}
+\;\subseteq\; \text{三值稳定模型}
+\;\subseteq\; \text{四值稳定模型} \cong \mathrm{Fix}(\Gamma_P^2)
+\end{equation}
+++++
+
+其中良基模型位于三值稳定模型的 stem:[\le_k]-底端，正则模型位于 stem:[\le_k]-顶端。需要补充一点：与定理 3 保证在任意无穷程序上都存在的正则模型不同，L-stable 模型在无穷程序中不保证存在（可能出现未定义集严格递降的无穷链而无极小元）。
+
+反方向的四处包含全部严格。最容易混淆的是第二处包含：如果程序存在双值稳定模型（stem:[U = \emptyset]），那么所有不完全的模型都不可能是 L-stable 模型（因为空集真包含于任何非空未定义集），从而 L-stable 语义会整体退化为双值稳定语义；但对正则模型语义而言，即使程序存在双值稳定模型，仍可能同时存在不完全的正则模型。前文的 stem:[P_0] 没有双值稳定模型，却有两个不完全的 L-stable 模型（与正则模型重合），已经严格区分了 \eqref{eq:hierarchy} 中的第一处包含；下面再用一个四条规则的最小例子 stem:[P_1]，将后三处包含逐层区分开。
+
+== 最小实例：在一张不动点格中对照全部语义
+
+在前面仅有三条规则的程序 stem:[P_0] 上增加一条规则 `c :- a.`，得到程序 stem:[P_1]：
+
+[source,prolog]
+----
+a :- not b.
+b :- not a.
+c :- not c.
+c :- a.
+----
+
+把 stem:[2^{\{a, b, c\}}] 中的全部 8 个双值解释逐一代入 \eqref{eq:gl-op}，计算 stem:[\Gamma_{P_1}(I)] 与 stem:[\Gamma_{P_1}^2(I)]，结果汇总在下表中：
+
+[cols="1,1,1,1,2", options="header"]
+|===
+| 双值解释 stem:[I] | stem:[\Gamma_{P_1}(I)] | stem:[\Gamma_{P_1}^2(I)] | 与 stem:[\Gamma_{P_1}(I)] 关系 | 对应语义角色
+
+| stem:[\emptyset]
+| stem:[\{a, b, c\}]
+| stem:[\emptyset]
+| stem:[I \subsetneq \Gamma_{P_1}(I)]
+| 良基模型 stem:[M_0 = \langle \emptyset, \emptyset \rangle]（stem:[U_0 = \{a, b, c\}]）
+
+| stem:[\{a\}]
+| stem:[\{a, c\}]
+| stem:[\{a, c\}]
+| 非不动点
+| —
+
+| stem:[\{b\}]
+| stem:[\{b, c\}]
+| stem:[\{b\}]
+| stem:[I \subsetneq \Gamma_{P_1}(I)]
+| 正则模型 stem:[M_1 = \langle \{b\}, \{a\} \rangle]（stem:[U_1 = \{c\}]，不是 L-stable 模型）
+
+| stem:[\{c\}]
+| stem:[\{a, b, c\}]
+| stem:[\emptyset]
+| 非不动点
+| —
+
+| stem:[\{a, b\}]
+| stem:[\{c\}]
+| stem:[\{a, b, c\}]
+| 非不动点
+| —
+
+| stem:[\{a, c\}]
+| stem:[\{a, c\}]
+| stem:[\{a, c\}]
+| stem:[I = \Gamma_{P_1}(I)]
+| 双值稳定模型 stem:[M_2 = \langle \{a, c\}, \{b\} \rangle]（stem:[U_2 = \emptyset]，唯一的 L-stable 模型，也是正则模型）
+
+| stem:[\{b, c\}]
+| stem:[\{b\}]
+| stem:[\{b, c\}]
+| stem:[\Gamma_{P_1}(I) \subsetneq I]
+| 过定义四值稳定模型 stem:[\langle \{b, c\}, \{a, c\} \rangle]（stem:[c = \mathbf{k}]）
+
+| stem:[\{a, b, c\}]
+| stem:[\emptyset]
+| stem:[\{a, b, c\}]
+| stem:[\Gamma_{P_1}(I) \subsetneq I]
+| 过定义四值稳定模型 stem:[\langle \{a, b, c\}, \{a, b, c\} \rangle]（全 stem:[\mathbf{k}]）
+|===
+
+<<fig:fixpoint-lattice>> 将 stem:[P_0] 与 stem:[P_1] 的不动点格并排绘出。对比 <<fig:fixpoint-lattice>>(a) 与 <<fig:fixpoint-lattice>>(b)，可以看到加入规则 `c :- a.` 后整个格如何变形：
+
+[[fig:fixpoint-lattice]]
+.程序 stem:[P_0]（子图 a）与 stem:[P_1]（子图 b）的复合不动点格 stem:[\mathrm{Fix}(\Gamma_P^2)] 及对合 stem:[\Gamma_P]（实线表示包含序 stem:[\subseteq] 向上递增，虚线箭头表示反单调对合 stem:[\Gamma_P]）
+image::three-valued-stable-models/diagram-1.svg[P_0 与 P_1 的复合不动点格与对合配对图, align=center]
+
+第一，stem:[\mathrm{Fix}(\Gamma_{P_1}^2)] 同构于五元非模格（pentagon lattice）stem:[N_5]，其中左链为 stem:[\emptyset \subsetneq \{b\} \subsetneq \{b, c\} \subsetneq \{a, b, c\}]，右支为 stem:[\emptyset \subsetneq \{a, c\} \subsetneq \{a, b, c\}]。这也印证了前文关于 stem:[\mathrm{Fix}(\Gamma_P^2)] 格结构的说明：stem:[\mathrm{Fix}(\Gamma_{P_1}^2)] 虽然是完备格，却不是 stem:[2^{\{a, b, c\}}] 的子格——元素 stem:[\{a, c\}] 与 stem:[\{b, c\}] 的集合交是 stem:[\{c\} \notin \mathrm{Fix}(\Gamma_{P_1}^2)]，两者在 stem:[\mathrm{Fix}(\Gamma_{P_1}^2)] 中的下确界退化为 stem:[\emptyset]。
+
+第二，对合 stem:[\Gamma_{P_1}] 把 stem:[N_5] 沿水平中线上下翻转：底元 stem:[\emptyset] 与顶元 stem:[\{a, b, c\}] 配对，给出良基模型 stem:[M_0 = \langle \emptyset, \emptyset \rangle]；左链的 stem:[\{b\}] 与 stem:[\{b, c\}] 配对，给出不完全的三值稳定模型 stem:[M_1 = \langle \{b\}, \{a\} \rangle]；右支的 stem:[\{a, c\}] 落在对称轴上，满足自对偶条件，对应唯一的双值稳定模型 stem:[M_2 = \langle \{a, c\}, \{b\} \rangle]。
+
+第三，再看三个三值稳定模型之间的序关系：stem:[M_1] 与 stem:[M_2] 的真原子集 stem:[\{b\}] 与 stem:[\{a, c\}] 互不包含，按 \eqref{eq:order-collapse} 两者在 stem:[\le_k] 下不可比，因此同为正则模型；但比较未定义集，stem:[U_2 = \emptyset \subsetneq \{c\} = U_1]，所以 L-stable 模型只有 stem:[M_2]。
+
+这一差异在程序依赖结构上有明确含义。在 stem:[P_1] 中，偶负环 stem:[\{a, b\}] 并不依赖 stem:[c]，下游的 stem:[c] 才通过 `c :- a.` 依赖 stem:[a]：
+
+* 如果在上游选择 stem:[a] 为真、stem:[b] 为假，`c :- a.` 会直接导出 stem:[c] 为真，消解下游奇负环 `c :- not c.` 的冲突，得到完全模型 stem:[M_2]；
+* 如果在上游选择 stem:[b] 为真、stem:[a] 为假，`c :- a.` 失效，下游剩下孤立的 `c :- not c.`，所以 stem:[c] 只能停在 stem:[\mathbf{u}]，得到 stem:[M_1]。但在不推翻 stem:[b] 时，无法再增加任何真原子或假原子，因此 stem:[M_1] 在知识序下已经极大。
+
+由此可见，双值稳定语义与 L-stable 语义允许下游的奇负环通过 `c :- a.` 反过来排除上游原本自洽的分支 stem:[b]，而正则模型语义与良基语义保持了沿依赖方向的局部性，不会因下游的奇负环而排除上游独立模块的自洽选择。在 Answer Set Programming 中，前者正是编码完整性约束的常见机制：规则头为空的约束 `:- not a.` 用于排除不含 stem:[a] 的稳定模型，而引入辅助原子 stem:[c] 后的 `c :- not c, not a.` 或 `c :- not c. c :- a.` 在双值稳定语义下都只允许含 stem:[a] 的分支存活，区别仅在于前者保持 stem:[c] 为假、后者同时导出 stem:[c] 为真。
+
+== 延伸对比：AFT 与抽象论证框架
+
+=== Approximation Fixpoint Theory 中的对称逼近
+
+前面关于对合分解、知识序化归（命题 1）、极值上下界 \eqref{eq:wf-sandwich} 与正则模型存在性（定理 3）的推导，都只依赖“完备格上的反单调算子”这一条代数条件。Denecker、Marek 与 Truszczyński 提出的 **Approximation Fixpoint Theory**（AFT）cite:[denecker2000approximations,denecker2004ultimate] 更进一步，把这套构造抽象为任意完备格 stem:[(\mathcal{L}, \le)] 上非单调算子 stem:[O : \mathcal{L} \to \mathcal{L}] 的统一不动点理论。
+
+在乘积双格 stem:[\mathcal{L}^2 = \mathcal{L} \times \mathcal{L}] 上定义精度序（即知识序）stem:[(x_1, y_1) \le_k (x_2, y_2) \iff x_1 \le x_2 \land y_2 \le y_1]，此时 stem:[(\mathcal{L}^2, \le_k)] 构成完备格。如果 stem:[A : \mathcal{L}^2 \to \mathcal{L}^2] 在 stem:[\le_k] 上单调、满足对角条件 stem:[A(x, x) = (O(x), O(x))] 且具有对称形式 stem:[A(x, y) = (A_1(x, y), A_1(y, x))]，就称 stem:[A] 是 stem:[O] 的一个**对称逼近算子**（symmetric approximator）。以常规逻辑程序为例，取 stem:[\mathcal{L} = 2^{\mathcal{B}_P}]、stem:[O = T_P]（前面已说明 stem:[T_P(I) = T_{P^I}(I)]），令 stem:[A_1(T, S) \triangleq T_{P^S}(T)]（将正文字按 stem:[T] 求值、负文字按 stem:[S] 求值后做一步推导），所得的对称逼近算子 stem:[A(T, S) = (T_{P^S}(T), T_{P^T}(S))] 正是 Fitting 直接作用于原程序 stem:[P] 的四值直接后果算子 stem:[\Phi_P]（区别于前文在固定 reduct stem:[P / M] 上定义的 stem:[\Phi_{P/M}]）cite:[fitting1991bilattices,fitting2002fixpoint]。
+
+由 stem:[A] 的 stem:[\le_k]-单调性可以分三步推出稳定算子的单调结构：
+
+* 固定第二参数 stem:[y]，如果 stem:[x_1 \le x_2]，则 stem:[(x_1, y) \le_k (x_2, y)]，由 stem:[A] 的 stem:[\le_k]-单调性取第一分量即有 stem:[A_1(x_1, y) \le A_1(x_2, y)]；因此 stem:[x \mapsto A_1(x, y)] 是 stem:[\mathcal{L}] 上的单调算子，存在最小不动点
++
+[stem]
+++++
+C_A(y) \triangleq \mathrm{lfp}\bigl(\lambda x.\, A_1(x, y)\bigr)
+++++
+* 固定第一参数 stem:[x]，如果 stem:[y_1 \le y_2]，则 stem:[(x, y_2) \le_k (x, y_1)]，取第一分量得到 stem:[A_1(x, y_2) \le A_1(x, y_1)]。于是 stem:[x^* = C_A(y_1)] 满足 stem:[A_1(x^*, y_2) \le A_1(x^*, y_1) = x^*]，构成 stem:[\lambda x.\, A_1(x, y_2)] 的预不动点，根据 Knaster–Tarski 定理有 stem:[C_A(y_2) \le C_A(y_1)]；即 stem:[C_A : \mathcal{L} \to \mathcal{L}] 是反单调算子。
+* 由此定义 AFT 的**稳定修订算子**（stable revision operator）：
++
+[stem]
+++++
+S_A(x, y) \triangleq \bigl(C_A(y),\; C_A(x)\bigr)
+++++
++
+当 stem:[(x_1, y_1) \le_k (x_2, y_2)]（即 stem:[x_1 \le x_2] 且 stem:[y_2 \le y_1]）时，由 stem:[C_A] 反单调立刻得到 stem:[C_A(y_1) \le C_A(y_2)] 与 stem:[C_A(x_2) \le C_A(x_1)]，即 stem:[S_A(x_1, y_1) \le_k S_A(x_2, y_2)]。因此 stem:[S_A] 在完备格 stem:[(\mathcal{L}^2, \le_k)] 上单调，存在唯一的 stem:[\le_k]-最小不动点 stem:[\bigl(\mathrm{lfp}(C_A^2), \mathrm{gfp}(C_A^2)\bigr)]。
+
+对 Fitting 算子 stem:[\Phi_P] 而言，stem:[C_{\Phi_P}(S) = \mathrm{lfp}(T_{P^S}) = \Gamma_P(S)] 恰好还原双值 Gelfond–Lifschitz 算子 \eqref{eq:gl-op}，stem:[S_{\Phi_P}] 正是定理 1 中的区间算子 stem:[\widetilde{\Psi}_P(T, S) = (\Gamma_P(S), \Gamma_P(T))]。于是，stem:[S_A] 的全体不动点、一致不动点（stem:[x \le y]）、stem:[\le_k]-最小不动点、一致不动点中的 stem:[\le_k]-极大元以及精确不动点（stem:[x = y]）——分别对应四值稳定、三值稳定、良基、正则与双值稳定模型——构成了一套与语法无关的代数体系，同样适用于默认逻辑与自认知逻辑。
+
+借助 AFT 还可以直接比较 **Kripke–Kleene 语义** cite:[fitting1985kripke] 与良基语义的差别：Kripke–Kleene 模型直接取逼近算子 stem:[A] 本身的 stem:[\le_k]-最小不动点 stem:[\mathrm{lfp}_{\le_k}(A)]，不经过内层最小不动点 stem:[C_A]。对正自环 `p :- p.` 而言，区间的 stem:[\le_k]-底元为 stem:[\bot_k = (\emptyset, \{p\})]，且 stem:[A(\emptyset, \{p\}) = (\emptyset, \{p\})]，所以 Kripke–Kleene 迭代停在底元 stem:[(\emptyset, \{p\})]（把 stem:[p] 判为未知），无法证伪没有良基支撑的正环路；只有先对正出现求内层最小不动点得到反单调算子 stem:[C_A = \Gamma_P]，再求 stem:[S_A] 的 stem:[\le_k]-最小不动点 stem:[\bigl(\mathrm{lfp}(\Gamma_P^2), \mathrm{gfp}(\Gamma_P^2)\bigr)]，才能通过 \eqref{eq:unfounded-gamma} 消除全部 unfounded set，把正自环判定为假。
+
+=== 与 Dung 抽象论证框架的算子对照
+
+既然上述纯格论结论只依赖“完备格上的反单调算子”，只要把 stem:[\Gamma_P] 换成另一领域里的反单调算子，全部结论依然成立。最具代表性的例子是 Dung 的**抽象论证框架**（abstract argumentation framework，AAF）cite:[dung1995acceptability]。
+
+一个 AAF 是有向图 stem:[(Ar, \mathrm{att})]，其中 stem:[Ar] 是论点集合，stem:[(b, a) \in \mathrm{att}] 表示论点 stem:[b] 攻击论点 stem:[a]。在幂集格 stem:[(2^{Ar}, \subseteq)] 上定义**无攻击算子** stem:[D : 2^{Ar} \to 2^{Ar}]：
+
+[stem]
+++++
+D(X) \triangleq \bigl\{ a \in Ar \;\big|\; \text{不存在 } b \in X \text{ 使得 } (b, a) \in \mathrm{att} \bigr\}
+++++
+
+stem:[D] 是反单调算子（论点集扩大，不受攻击的论点集缩小）。检查其二次复合 stem:[D^2(X)]：论点 stem:[a \in D(D(X))] 当且仅当每个攻击 stem:[a] 的论点 stem:[c] 都不属于 stem:[D(X)]，也就是每个攻击 stem:[a] 的论点 stem:[c] 都遭到 stem:[X] 中某个论点 stem:[b] 的反击。这正是 Dung 的**特征函数**（characteristic function）stem:[F_{\mathrm{AF}}(X)]，即所有由 stem:[X] 辩护的论点集合 cite:[dung1995acceptability]。
+
+由此可以直接读出 AAF 中各类语义的算子含义：条件 stem:[I \subseteq D(I)] 表示 stem:[I] 中任意两论点互不攻击（conflict-free）；附加 stem:[I \subseteq D^2(I)] 要求 stem:[I] 能反击一切对自身的攻击，合起来正是 admissible set；等式 stem:[I = D^2(I)] 进一步要求吸纳所有由 stem:[I] 辩护的论点（complete extension）。此外，对任意 conflict-free set stem:[I \subseteq D(I)]，论点全集 stem:[Ar] 自然分为三部分：被接受的 stem:[I]、被 stem:[I] 攻击而否决的 stem:[I^{ + } \triangleq \overline{D(I)}]，以及其余未决论点 stem:[D(I) \setminus I = Ar \setminus (I \cup I^{ + })]。因此，在 complete extension 中极小化 stem:[D(I) \setminus I] 等价于极大化 stem:[I \cup I^{ + }]（semi-stable extension），要求 stem:[D(I) \setminus I = \emptyset] 则直接给出 stem:[I = D(I)]（stable extension）。
+
+将 \eqref{eq:consistent-fix} 与 \eqref{eq:admissible} 等双值不动点条件中的 stem:[\Gamma_P] 直接替换为 stem:[D]，常规逻辑程序与抽象论证在算子条件层面便形成如下逐项对照：
+
+[cols="2,2,2", options="header"]
+|===
+| 双值反单调算子条件（统一记作 stem:[\Gamma]） | 常规逻辑程序语义（stem:[\Gamma = \Gamma_P]） | 抽象论证语义（stem:[\Gamma = D]）
+
+| stem:[I \subseteq \Gamma(I)]
+| 一致下界
+| conflict-free set
+
+| stem:[I \subseteq \Gamma(I) \land I \subseteq \Gamma^2(I)]（stem:[\mathcal{A}]）
+| 可容许集（与可辩护负假设对偶）
+| admissible set
+
+| stem:[I = \Gamma^2(I) \land I \subseteq \Gamma(I)]（stem:[\mathcal{C}]）
+| 三值稳定模型
+| complete extension
+
+| stem:[I = \mathrm{lfp}(\Gamma^2)]
+| 良基模型
+| grounded extension
+
+| stem:[\mathcal{C}]（等价于 stem:[\mathcal{A}]）中的 stem:[\subseteq]-极大元
+| 正则模型（M-stable）
+| preferred extension
+
+| stem:[\mathcal{C}] 中使 stem:[\Gamma(I) \setminus I] 按 stem:[\subseteq] 极小的元素
+| L-stable 模型
+| semi-stable extension
+
+| stem:[I = \Gamma(I)]
+| 双值稳定模型
+| stable extension
+|===
+
+需要区分“算子条件同构”与“程序–论证翻译等价”两层含义。当每个论点仅受有限个论点攻击时，把 AAF 编码为规则 stem:[a \leftarrow \mathsf{not}\; b_1, \dots, \mathsf{not}\; b_k]（其中 stem:[b_1, \dots, b_k] 为 stem:[a] 的全部攻击者）后，恰好满足 stem:[\Gamma_{P_{\mathrm{AF}}} = D]，表中 7 行逐项重合；但在反向将一般常规逻辑程序通过推导树实例化翻译为标准 Dung AAF 时 cite:[wu2009complete,caminada2015equivalence]，三值稳定模型、良基模型、正则模型与双值稳定模型分别与 complete、grounded、preferred、stable extension 严格等价，而 Caminada 等人证明 L-stable 模型与 semi-stable extension 在该翻译下并不等价（因为原子粒度的未定义集与推导树论点粒度的未决集并不一一对应）cite:[caminada2015equivalence]；同时与 L-stable 模型一样，semi-stable extension 在无穷 AAF 中也不保证存在。
+
+借助这张对照表再回头看定理 3，就能明白为什么 Dung 在抽象论证中证明“每个 preferred extension 都是 complete extension，且任意论证框架都存在 preferred extension”所用的 Zorn 引理论证 cite:[dung1995acceptability]，与常规逻辑程序里证明正则模型存在的过程完全一致：两者本来就是完备格上同一个反单调算子定理的两个实例。
+
+== 参考文献
+
+bibliography::[]
