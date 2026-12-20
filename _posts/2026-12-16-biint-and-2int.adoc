@@ -3,32 +3,32 @@
 :page-tags: [logic, proof-theory, intuitionistic-logic, bi-intuitionistic-logic, nelson-logic, type-theory]
 :page-excerpt: 围绕 co-implication 与 constructible falsity，推导 Rauszer 的 BiInt（含 wBIL 与 sBIL 的分裂）、Nelson 逻辑（N3 / N4）与 Wansing 的 2Int 的语义、证明系统与代数结构。
 
-直觉主义命题逻辑（Int）在联结词结构上并不对称：合取 stem:[\land] 有右伴随蕴含 stem:[\to]，析取 stem:[\lor] 却缺少左伴随。补全这一空缺最直接的办法，是在 Int 的语言中加入二元联结词 **co-implication**（又称 exclusion 或 subtraction，记作 stem:[\prec]）。这套语法并不唯一对应一种逻辑。围绕如何把证伪纳入构造性推理，文献走出了两条渊源不同的路线：一条是 Cecylia Rauszer 在 1970 年代提出的 **BiInt**（又称 Heyting–Brouwer 逻辑）cite:[rauszer1974semi,rauszer1974formalization,rauszer1977applications]，在单一真值关系下取序对偶；另一条发端于 David Nelson 在 1949 年提出的 **constructible falsity**（可构造证伪）与 **Nelson 逻辑**（N3 / N4）cite:[nelson1949constructible,almukdad1984constructible]，后由 Heinrich Wansing 推广为双边直觉主义逻辑 **2Int** cite:[wansing2016falsification]。
+直觉主义命题逻辑（Int）在联结词结构上并不对称：合取 stem:[\land] 有右伴随蕴含 stem:[\to]，析取 stem:[\lor] 却缺少左伴随。补全这一空缺最直接的办法，是在 Int 的语言中加入二元联结词 **co-implication**（又称 exclusion 或 subtraction，记作 stem:[\prec]）。这套语法并不唯一对应一种逻辑。围绕如何把证伪纳入构造性推理，历史上分化出两条渊源不同的路线：一条是 Cecylia Rauszer 在 1970 年代提出的 BiInt（又称 Heyting–Brouwer 逻辑）cite:[rauszer1974semi,rauszer1974formalization,rauszer1977applications]，在单一真值关系下取序对偶；另一条发端于 David Nelson 在 1949 年提出的 **constructible falsity**（可构造证伪）和 Nelson 逻辑（N3 / N4）cite:[nelson1949constructible,almukdad1984constructible]，后来由 Heinrich Wansing 推广为双边直觉主义逻辑 2Int cite:[wansing2016falsification]。
 
 == 共同语法与两条对偶路线
 
-BiInt 与 2Int 共享同一套命题公式语法（stem:[p] 取自可数原子命题集）：
+BiInt 和 2Int 共享同一套命题公式语法（stem:[p] 取自可数原子命题集）：
 
 [stem]
 ++++
 A, B ::= p \mid \bot \mid \top \mid A \land B \mid A \lor B \mid A \to B \mid A \prec B
 ++++
 
-文献中 stem:[\prec] 也常记作 stem:[\setminus]、stem:[\leftarrow] 或 stem:[\dot{-}]；本文统一把 stem:[A \prec B] 读作“stem:[A] 排除 stem:[B]”（或“stem:[A] 减去 stem:[B]”），部分论文会将两个参数的位置互换并读作“stem:[B] 余蕴含 stem:[A]”，两者仅差记号约定。虽然在 BiInt 中 stem:[\top] 可定义为 stem:[\bot \to \bot]、stem:[\bot] 可定义为 stem:[\top \prec \top]，但在 2Int 中常量各有独立的证伪语义，故下文把 stem:[\bot] 与 stem:[\top] 一并列为原始联结词。
+文献中 stem:[\prec] 也常记作 stem:[\setminus]、stem:[\leftarrow] 或 stem:[\dot{-}]；本文统一把 stem:[A \prec B] 读作“stem:[A] 排除 stem:[B]”（或“stem:[A] 减去 stem:[B]”），部分论文会将两个参数的位置互换并读作“stem:[B] 余蕴含 stem:[A]”，两者仅差记号约定。在 BiInt 中可以不设原始常量，直接取固定原子 stem:[p] 定义 stem:[\top \triangleq p \to p]、stem:[\bot \triangleq p \prec p]；但在 2Int 中允许 truth-value glut，stem:[p \to p] 可以被证伪、stem:[p \prec p] 可以被证实，没有原始常量时无法定义纯真或纯假常量（虽然给出其中之一即可由 stem:[\top = \bot \to \bot] 或 stem:[\bot = \top \prec \top] 定义另一者，但为了保持双边推理对称，下文将 stem:[\bot] 和 stem:[\top] 一并列为原始联结词）。
 
-借助这两个常量，可定义两种一元否定：
+借助这两个常量，可以定义两种一元否定：
 
 [stem]
 ++++
 \neg A \triangleq A \to \bot, \qquad \sim A \triangleq \top \prec A
 ++++
 
-其中 stem:[\neg] 是标准的直觉主义否定（在 BiInt 文献中偶称强否定，为免与 Nelson 逻辑的 **strong negation** 混淆，下文仅称直觉主义否定），stem:[\sim] 是对偶的 **co-negation**（又称弱否定）。Nelson 逻辑另引入原始的 strong negation，下文统一记作 stem:[\sim_{\mathsf{N}}]。
+其中 stem:[\neg] 是标准的直觉主义否定（BiInt 文献中偶尔也称之为强否定，为了避免和 Nelson 逻辑的 **strong negation** 混淆，下文统一称为直觉主义否定），stem:[\sim] 是对偶的 **co-negation**（又称弱否定）。Nelson 逻辑则单独引入原始的 strong negation，下文记作 stem:[\sim_{\mathsf{N}}]。
 
-要理解 BiInt 与 2Int 为何在同一套语法上分道扬镳，只需看 Int 与其序对偶逻辑 **DualInt** 在信息演化上的方向冲突。在 Int 的 Kripke 模型 stem:[(W, \le, V)] 中，可达关系 stem:[\le] 刻画知识增长，forcing 关系 stem:[\Vdash] 向上单调（**persistence**）：若 stem:[w \le v] 且 stem:[w \Vdash A]，则 stem:[v \Vdash A]。取其逆否，“非真”关系 stem:[\nVdash] 必然向下保持：若 stem:[w \le v] 且 stem:[v \nVdash A]，则 stem:[w \nVdash A]。因此，Int 的 stem:[\to] 与 DualInt 的 stem:[\prec] 各自只依赖单一方向，一旦放进同一个系统，就必须处理这一对相反的保持方向：
+要理解 BiInt 和 2Int 为什么会在同一套语法上分道扬镳，只需看 Int 和它的序对偶逻辑 **DualInt**（以 stem:[\prec] 替代 stem:[\to]、保持非真关系 stem:[\nVdash] 的逻辑）在信息演化上的方向冲突。在 Int 的 Kripke 模型 stem:[(W, \le, V)] 中，可达关系 stem:[\le] 刻画知识增长，forcing 关系 stem:[\Vdash] 向上单调（**persistence**）：如果 stem:[w \le v] 且 stem:[w \Vdash A]，那么 stem:[v \Vdash A]。取其逆否，“非真”关系 stem:[\nVdash] 必然向下保持：如果 stem:[w \le v] 且 stem:[v \nVdash A]，那么 stem:[w \nVdash A]。因此，Int 的 stem:[\to] 和 DualInt 的 stem:[\prec] 各自只依赖单一方向；一旦放进同一个系统，就必须处理这对相反的保持方向：
 
 * **单边序对偶（BiInt）**：只保留单一的 forcing 关系 stem:[\Vdash]，继续把“未成立”直接等同于 stem:[\nVdash]。于是 stem:[\to] 顺着 stem:[\le] 向前看，stem:[\prec] 只能逆着 stem:[\le] 向后看，两套推理共享同一个保持真值的后承关系。
-* **双边构造（2Int）**：不再把证伪等同于 stem:[\nVdash]，而是在同一框架上同时维护独立的证实关系 stem:[\Vdash^{ + }] 与证伪关系 stem:[\Vdash^-]，要求两者都随 stem:[\le] 向上保持。由此 stem:[\to] 与 stem:[\prec] 都向前看，推演系统则相应分裂为平行的证明与反驳两侧。
+* **双边构造（2Int）**：不再把证伪等同于 stem:[\nVdash]，而是在同一框架上同时维护独立的证实关系 stem:[\Vdash^{ + }] 和证伪关系 stem:[\Vdash^-]，要求两者都随 stem:[\le] 向上保持。由此 stem:[\to] 和 stem:[\prec] 都向前看，推演系统也相应分裂为平行的证明和反驳两侧。
 
 下文先完整展开 BiInt，再追溯 Nelson 逻辑的 constructible falsity 源头，最后看 2Int 如何将其双边化并补全 co-implication。
 
@@ -36,7 +36,7 @@ A, B ::= p \mid \bot \mid \top \mid A \land B \mid A \lor B \mid A \to B \mid A 
 
 === Bi-Heyting Algebra 与基本结构
 
-Int 的代数模型是海廷代数，即每个元素 stem:[b] 对应的 stem:[\cdot \land b] 都有右伴随 stem:[b \to \cdot] 的有界格。**Bi-Heyting algebra**（Rauszer 原称 semi-Boolean algebra cite:[rauszer1974semi]）在此基础上补上 stem:[\lor] 的左伴随，是配备二元运算 stem:[\to] 与 stem:[\prec] 的有界格 stem:[(H, \land, \lor, 0, 1)]，对任意 stem:[a, b, c \in H] 满足两条 Galois connection：
+Int 的代数模型是海廷代数，即每个元素 stem:[b] 对应的 stem:[\cdot \land b] 都有右伴随 stem:[b \to \cdot] 的有界格。**Bi-Heyting algebra**（Rauszer 原称 semi-Boolean algebra cite:[rauszer1974semi]）在此基础上补上 stem:[\lor] 的左伴随，是配备二元运算 stem:[\to] 和 stem:[\prec] 的有界格 stem:[(H, \land, \lor, 0, 1)]，对任意 stem:[a, b, c \in H] 满足两条 Galois connection：
 
 ++++
 \begin{align}
@@ -45,9 +45,9 @@ a \prec b \le c &\iff a \le b \lor c \label{eq:bi-ha-coimp}
 \end{align}
 ++++
 
-两式分别记作 stem:[\cdot \land b \dashv b \to \cdot] 与 stem:[\cdot \prec b \dashv b \lor \cdot]。与海廷代数相同，分配律无需单独列为公理：stem:[\cdot \land b] 是左伴随，故保所有存在的并，特别有 stem:[(a_1 \lor a_2) \land b = (a_1 \land b) \lor (a_2 \land b)]；对偶地，stem:[b \lor \cdot] 是右伴随，故保所有存在的交。
+两式分别记作 stem:[\cdot \land b \dashv b \to \cdot] 和 stem:[\cdot \prec b \dashv b \lor \cdot]。和海廷代数一样，分配律无需单独列为公理：stem:[\cdot \land b] 是左伴随，所以保持所有存在的并，特别有 stem:[(a_1 \lor a_2) \land b = (a_1 \land b) \lor (a_2 \land b)]；对偶地，stem:[b \lor \cdot] 是右伴随，所以保持所有存在的交。
 
-若将 stem:[H] 的偏序反转，互换 stem:[\land] 与 stem:[\lor]、stem:[0] 与 stem:[1]，得到的序对偶格 stem:[H^{\mathrm{op}}] 仍是 bi-Heyting algebra。在 stem:[H^{\mathrm{op}}] 中令 stem:[a \le^{\mathrm{op}} b \iff b \le a]，代入 \eqref{eq:bi-ha-coimp} 可得
+如果把 stem:[H] 的偏序反转，互换 stem:[\land] 和 stem:[\lor]、stem:[0] 和 stem:[1]，得到的序对偶格 stem:[H^{\mathrm{op}}] 仍是 bi-Heyting algebra。在 stem:[H^{\mathrm{op}}] 中令 stem:[a \le^{\mathrm{op}} b \iff b \le a]，代入 \eqref{eq:bi-ha-coimp} 可得
 
 [stem]
 ++++
@@ -57,25 +57,25 @@ a \land^{\mathrm{op}} b \le^{\mathrm{op}} c
 \iff a \le^{\mathrm{op}} c \prec b
 ++++
 
-因此 stem:[H^{\mathrm{op}}] 中的蕴含运算恰好是 stem:[b \to^{\mathrm{op}} c = c \prec b]，两种否定 stem:[\neg a = a \to 0] 与 stem:[\sim a = 1 \prec a] 也彼此互换。由 \eqref{eq:bi-ha-imp} 与 \eqref{eq:bi-ha-coimp}，stem:[\neg a] 是满足 stem:[x \land a = 0] 的最大元，stem:[\sim a] 是满足 stem:[a \lor x = 1] 的最小元。由这两条伴随式可直接推出四条基本性质：
+因此 stem:[H^{\mathrm{op}}] 中的蕴含运算恰好是 stem:[b \to^{\mathrm{op}} c = c \prec b]，两种否定 stem:[\neg a = a \to 0] 和 stem:[\sim a = 1 \prec a] 也彼此互换。由 \eqref{eq:bi-ha-imp} 和 \eqref{eq:bi-ha-coimp}，stem:[\neg a] 是满足 stem:[x \land a = 0] 的最大元，stem:[\sim a] 是满足 stem:[a \lor x = 1] 的最小元。由这两条伴随式可以直接推出四条基本性质：
 
 . **弱排中律**：在 \eqref{eq:bi-ha-coimp} 中取 stem:[1 \prec a \le 1 \prec a]，得 stem:[1 \le a \lor \sim a]（即 stem:[a \lor \sim a = 1]）。
-. **强弱否定序关系**：将 stem:[1 = a \lor \sim a] 两端与 stem:[\neg a] 取交，利用分配律与 stem:[\neg a \land a = 0]，得
+. **两种否定的序关系**：将 stem:[1 = a \lor \sim a] 两端与 stem:[\neg a] 取交，利用分配律和 stem:[\neg a \land a = 0]，得
 +
 [stem]
 ++++
 \neg a = \neg a \land (a \lor \sim a) = (\neg a \land a) \lor (\neg a \land \sim a) = \neg a \land \sim a \le \sim a
 ++++
 +
-反之，若对一切 stem:[a] 还有 stem:[\sim a \le \neg a]，则 stem:[1 = a \lor \sim a \le a \lor \neg a]，stem:[\neg a] 成为布尔补元，此时 stem:[H] 退化为布尔代数，且 stem:[a \to b = \neg a \lor b]、stem:[a \prec b = a \land \neg b]。
-. **双重否定链**：由 stem:[a \land \neg a \le 0] 与 \eqref{eq:bi-ha-imp} 得 stem:[a \le \neg\neg a]；由 stem:[1 \le \sim a \lor a] 与 \eqref{eq:bi-ha-coimp} 得 stem:[\sim\sim a = 1 \prec \sim a \le a]。再把 stem:[\neg x \le \sim x] 分别代入 stem:[x = \sim a] 与 stem:[x = \neg a]，即得五元链：
+反之，如果对一切 stem:[a] 还有 stem:[\sim a \le \neg a]，则 stem:[1 = a \lor \sim a \le a \lor \neg a]，stem:[\neg a] 成为布尔补元，此时 stem:[H] 退化为布尔代数，且 stem:[a \to b = \neg a \lor b]、stem:[a \prec b = a \land \neg b]。
+. **双重否定链**：由 stem:[a \land \neg a \le 0] 和 \eqref{eq:bi-ha-imp} 得 stem:[a \le \neg\neg a]；由 stem:[1 \le \sim a \lor a] 和 \eqref{eq:bi-ha-coimp} 得 stem:[\sim\sim a = 1 \prec \sim a \le a]。再把 stem:[x = \sim a] 和 stem:[x = \neg a] 分别代入 stem:[\neg x \le \sim x]，就得到五元链：
 +
 ++++
 \begin{equation}\label{eq:bi-neg-chain}
 \neg\sim a \;\le\; \sim\sim a \;\le\; a \;\le\; \neg\neg a \;\le\; \sim\neg a
 \end{equation}
 ++++
-. **内蕴模态伴随**：复合算子 stem:[\sim\neg] 与 stem:[\neg\sim] 构成一对 Galois connection（stem:[\sim\neg \dashv \neg\sim]）：
+. **内蕴模态伴随**：复合算子 stem:[\sim\neg] 和 stem:[\neg\sim] 构成一对 Galois connection（stem:[\sim\neg \dashv \neg\sim]）：
 +
 ++++
 \begin{equation}\label{eq:bi-modal-adj}
@@ -88,7 +88,7 @@ a \land^{\mathrm{op}} b \le^{\mathrm{op}} c
 \end{equation}
 ++++
 +
-由 \eqref{eq:bi-modal-adj}，stem:[\neg\sim] 是右伴随，故单调且保交：stem:[\neg\sim 1 = 1] 且 stem:[\neg\sim(a \land b) = \neg\sim a \land \neg\sim b]。由此立即得出模态逻辑中的 K 不等式：
+由 \eqref{eq:bi-modal-adj}，stem:[\neg\sim] 是右伴随，所以单调且保持交运算：stem:[\neg\sim 1 = 1] 且 stem:[\neg\sim(a \land b) = \neg\sim a \land \neg\sim b]。由此直接得到模态逻辑中的 K 不等式：
 +
 ++++
 \begin{equation}\label{eq:bi-modal-k}
@@ -97,20 +97,20 @@ a \land^{\mathrm{op}} b \le^{\mathrm{op}} c
 \end{equation}
 ++++
 
-就具体例子而言，任意有限分配格都是 bi-Heyting algebra：此时所有交与并都存在，直接令 stem:[b \to c = \bigvee \{ x \mid x \land b \le c \}]、stem:[a \prec b = \bigwedge \{ x \mid a \le b \lor x \}] 即可。例如三元链 stem:[0 < m < 1] 上有 stem:[\neg m = 0]、stem:[\sim m = 1]，从而 stem:[m \lor \neg m = m \neq 1]、stem:[m \lor \sim m = 1]、stem:[m \land \sim m = m \neq 0]，既满足弱排中律又不是布尔代数。
+就具体例子而言，任意有限分配格都是 bi-Heyting algebra：此时所有交和并都存在，直接令 stem:[b \to c = \bigvee \{ x \mid x \land b \le c \}]、stem:[a \prec b = \bigwedge \{ x \mid a \le b \lor x \}] 即可。例如三元链 stem:[0 < m < 1] 上有 stem:[\neg m = 0]、stem:[\sim m = 1]，从而 stem:[m \lor \neg m = m \neq 1]、stem:[m \lor \sim m = 1]、stem:[m \land \sim m = m \neq 0]，既满足弱排中律又不是布尔代数。
 
-对任意预序集 stem:[(W, \le)]，其全体向上闭子集 stem:[\mathrm{Up}(W, \le)]（即 Alexandrov 拓扑的开集格）按集合包含构成完备 bi-Heyting algebra，因为 stem:[\mathrm{Up}(W, \le)] 对任意并和任意交都封闭。但一般拓扑空间的开集格 stem:[\mathcal{O}(X)] 虽恒为完备海廷代数，却未必是 bi-Heyting algebra。例如在欧几里得实直线 stem:[\mathbb{R}] 上取开集 stem:[V = \mathbb{R} \setminus \{0\}]：欲求 stem:[\mathbb{R} \prec V]，需要找包含 stem:[0] 的最小开集；但 stem:[\bigcap_{n \ge 1} (-1/n, 1/n) = \{0\}] 不是开集，stem:[\mathcal{O}(\mathbb{R})] 中不存在这样的最小元。在一般拓扑空间里，构成 co-Heyting algebra 的是闭集格 stem:[\mathcal{C}(X)]，其中 stem:[F_1 \prec F_2 = \mathrm{cl}(F_1 \setminus F_2)]、stem:[\sim F = \mathrm{cl}(X \setminus F)]。Lawvere cite:[lawvere1991intrinsic] 由此把 stem:[\partial a \triangleq a \land \sim a] 称为元素的内在 **co-Heyting boundary**——在 stem:[\mathcal{C}(X)] 中这正是闭集的拓扑边界，在任意 bi-Heyting algebra 中还满足与微分乘积律同形的 Leibniz 律 stem:[\partial(a \land b) = (\partial a \land b) \lor (a \land \partial b)]（而在更一般的范畴语境下，预层 topos stem:[\mathbf{Set}^{\mathcal{C}^{\mathrm{op}}}] 的子对象格恒为 bi-Heyting algebra cite:[reyes1996biheyting]）。
+对任意预序集 stem:[(W, \le)]，它的全体向上闭子集 stem:[\mathrm{Up}(W, \le)]（即 Alexandrov 拓扑的开集格）按集合包含构成完备 bi-Heyting algebra，因为 stem:[\mathrm{Up}(W, \le)] 对任意并和任意交都封闭。但一般拓扑空间的开集格 stem:[\mathcal{O}(X)] 虽然总是完备海廷代数，却未必是 bi-Heyting algebra。例如在欧几里得实直线 stem:[\mathbb{R}] 上取开集 stem:[V = \mathbb{R} \setminus \{0\}]，要计算 stem:[\mathbb{R} \prec V]，需要找包含 stem:[0] 的最小开集；但 stem:[\bigcap_{n \ge 1} (-1/n, 1/n) = \{0\}] 不是开集，stem:[\mathcal{O}(\mathbb{R})] 中不存在这样的最小元。在一般拓扑空间里，构成 co-Heyting algebra 的是闭集格 stem:[\mathcal{C}(X)]，其中 stem:[F_1 \prec F_2 = \mathrm{cl}(F_1 \setminus F_2)]、stem:[\sim F = \mathrm{cl}(X \setminus F)]。Lawvere cite:[lawvere1991intrinsic] 由此把 stem:[\partial a \triangleq a \land \sim a] 称为元素的内在 **co-Heyting boundary**——在 stem:[\mathcal{C}(X)] 中这正是闭集的拓扑边界，在任意 bi-Heyting algebra 中还满足与微分乘积律同形的 Leibniz 律 stem:[\partial(a \land b) = (\partial a \land b) \lor (a \land \partial b)]；而在更一般的范畴语境下，预层 topos stem:[\mathbf{Set}^{\mathcal{C}^{\mathrm{op}}}] 的子对象格总是 bi-Heyting algebra cite:[reyes1996biheyting]。
 
-最后考察 bi-Heyting algebra 的同余关系，这是后文区分 wBIL 与 sBIL 的代数根源。在海廷代数中，任意格滤子 stem:[F] 都通过 stem:[(a, b) \in \theta_F \iff (a \to b) \land (b \to a) \in F] 唯一决定一个同余关系；但在 bi-Heyting algebra 中，stem:[\theta_F] 还必须与 stem:[\prec] 相容，这等价于 stem:[F] 对 stem:[\neg\sim] 封闭（若 stem:[a \in F]，则 stem:[\neg\sim a \in F]）cite:[rauszer1974semi]：
+最后考察 bi-Heyting algebra 的同余关系，这是后文区分 wBIL 和 sBIL 的代数根源。在海廷代数中，任意格滤子 stem:[F] 都通过 stem:[(a, b) \in \theta_F \iff (a \to b) \land (b \to a) \in F] 唯一决定一个同余关系；但在 bi-Heyting algebra 中，stem:[\theta_F] 还必须与 stem:[\prec] 相容，这等价于 stem:[F] 对 stem:[\neg\sim] 封闭（如果 stem:[a \in F]，则 stem:[\neg\sim a \in F]）cite:[rauszer1974semi]：
 
-* **必要性**：若 stem:[\theta_F] 保持 stem:[\prec] 且 stem:[a \in F]，则 stem:[(a, 1) \in \theta_F]，故 stem:[(1 \prec a, 1 \prec 1) = (\sim a, 0) \in \theta_F]，由此 stem:[\neg\sim a = \sim a \to 0 \in F]。
-* **充分性**：假设 stem:[F] 对 stem:[\neg\sim] 封闭且 stem:[a \to b \in F]，则 stem:[\neg\sim(a \to b) \in F]。先证恒等不等式 stem:[a \prec b \le \sim(a \to b)]：将 stem:[1 \le (a \to b) \lor \sim(a \to b)] 两端与 stem:[a] 取交，由 stem:[a \land (a \to b) \le b] 得 stem:[a \le b \lor \sim(a \to b)]，再由 \eqref{eq:bi-ha-coimp} 即得；因为 stem:[\neg] 反转偏序，从而 stem:[\neg\sim(a \to b) \le \neg(a \prec b)]。接着对任意 stem:[c]，由 stem:[a \le b \lor (a \prec b) \le c \lor (b \prec c) \lor (a \prec b)] 及 \eqref{eq:bi-ha-coimp} 得 stem:[a \prec c \le (a \prec b) \lor (b \prec c)]；两端与 stem:[\neg(a \prec b)] 取交并应用 \eqref{eq:bi-ha-imp}，得 stem:[\neg(a \prec b) \le (a \prec c) \to (b \prec c)]，故 stem:[(a \prec c) \to (b \prec c) \in F]。同理，由 stem:[c \prec b \le (a \prec b) \lor (c \prec a)] 可得 stem:[(c \prec b) \to (c \prec a) \in F]。交换 stem:[a, b] 即证 stem:[\theta_F] 保持 stem:[\prec]。
+* **必要性**：如果 stem:[\theta_F] 保持 stem:[\prec] 且 stem:[a \in F]，那么 stem:[(a, 1) \in \theta_F]，所以 stem:[(1 \prec a, 1 \prec 1) = (\sim a, 0) \in \theta_F]，由此得到 stem:[\neg\sim a = \sim a \to 0 \in F]。
+* **充分性**：假设 stem:[F] 对 stem:[\neg\sim] 封闭且 stem:[a \to b \in F]，则 stem:[\neg\sim(a \to b) \in F]。先证明不等式 stem:[a \prec b \le \sim(a \to b)] 恒成立：将 stem:[1 \le (a \to b) \lor \sim(a \to b)] 两端与 stem:[a] 取交，由 stem:[a \land (a \to b) \le b] 得 stem:[a \le b \lor \sim(a \to b)]，再由 \eqref{eq:bi-ha-coimp} 即可推出；因为 stem:[\neg] 反转偏序，从而有 stem:[\neg\sim(a \to b) \le \neg(a \prec b)]。接着对任意 stem:[c]，由 stem:[a \le b \lor (a \prec b) \le c \lor (b \prec c) \lor (a \prec b)] 及 \eqref{eq:bi-ha-coimp} 得 stem:[a \prec c \le (a \prec b) \lor (b \prec c)]；两端与 stem:[\neg(a \prec b)] 取交并应用 \eqref{eq:bi-ha-imp}，得 stem:[\neg(a \prec b) \le (a \prec c) \to (b \prec c)]，因此 stem:[(a \prec c) \to (b \prec c) \in F]。同理，由 stem:[c \prec b \le (a \prec b) \lor (c \prec a)] 可得 stem:[(c \prec b) \to (c \prec a) \in F]。交换 stem:[a, b] 便证得 stem:[\theta_F] 保持 stem:[\prec]。
 
-在表示论上，任意 bi-Heyting algebra 都可通过其素滤子偏序集嵌入某个 stem:[\mathrm{Up}(W, \le)] cite:[rauszer1974semi]；若附加上 Stone 拓扑，则 bi-Heyting algebra 与 **bi-Esakia space**（即 stem:[(X, \le, \tau)] 与 stem:[(X, \ge, \tau)] 均为 Esakia 空间的拓扑偏序集：对任意 clopen 集 stem:[U]，其向下闭包与向上闭包都是 clopen 集）构成对偶范畴 cite:[esakia2019heyting]。
+在表示论上，任意 bi-Heyting algebra 都可以通过其素滤子偏序集嵌入某个 stem:[\mathrm{Up}(W, \le)] cite:[rauszer1974semi]；如果附加上 Stone 拓扑，将海廷代数的 Esakia 对偶 cite:[esakia2019heyting] 双边推广后，bi-Heyting algebra 与 **bi-Esakia space**（即 stem:[(X, \le, \tau)] 和 stem:[(X, \ge, \tau)] 都是 Esakia 空间的拓扑偏序集：对任意 clopen 集 stem:[U]，其向下闭包和向上闭包都是 clopen 集）这两类结构的范畴互为对偶。
 
 === Kripke 语义与回溯特性
 
-直接算出 stem:[\mathrm{Up}(W, \le)] 中 \eqref{eq:bi-ha-imp} 与 \eqref{eq:bi-ha-coimp} 的集合表达式，就能导出 BiInt 的 Kripke 语义。记 stem:[{\downarrow} S = \{ w \in W \mid \exists v \in S.\, w \le v \}]、stem:[{\uparrow} S = \{ w \in W \mid \exists v \in S.\, v \le w \}]。对任意 stem:[U, V \in \mathrm{Up}(W, \le)]：
+直接算出 stem:[\mathrm{Up}(W, \le)] 中 \eqref{eq:bi-ha-imp} 和 \eqref{eq:bi-ha-coimp} 的集合表达式，就能导出 BiInt 的 Kripke 语义。记 stem:[{\downarrow} S = \{ w \in W \mid \exists v \in S.\, w \le v \}]、stem:[{\uparrow} S = \{ w \in W \mid \exists v \in S.\, v \le w \}]。对任意 stem:[U, V \in \mathrm{Up}(W, \le)]：
 
 [stem]
 ++++
@@ -118,7 +118,7 @@ U \to V = W \setminus {\downarrow}(U \setminus V), \qquad
 U \prec V = {\uparrow}(U \setminus V)
 ++++
 
-验证第二式：若向上闭集 stem:[Z] 满足 stem:[U \subseteq V \cup Z]，则 stem:[U \setminus V \subseteq Z]，由 stem:[Z] 向上封闭即得 stem:[{\uparrow}(U \setminus V) \subseteq Z]；反之显然有 stem:[U \subseteq V \cup {\uparrow}(U \setminus V)]，且 stem:[{\uparrow}(U \setminus V)] 自身向上封闭。因此 stem:[{\uparrow}(U \setminus V)] 正是满足 \eqref{eq:bi-ha-coimp} 的最小向上闭集。
+验证第二式：如果向上闭集 stem:[Z] 满足 stem:[U \subseteq V \cup Z]，则 stem:[U \setminus V \subseteq Z]，由 stem:[Z] 向上封闭得到 stem:[{\uparrow}(U \setminus V) \subseteq Z]；反之显然有 stem:[U \subseteq V \cup {\uparrow}(U \setminus V)]，且 stem:[{\uparrow}(U \setminus V)] 自身向上封闭。因此 stem:[{\uparrow}(U \setminus V)] 正是满足 \eqref{eq:bi-ha-coimp} 的最小向上闭集。
 
 据此，BiInt 沿用与 Int 完全相同的 Kripke 模型 stem:[\mathcal{M} = (W, \le, V)] cite:[rauszer1977applications]：stem:[W] 为非空世界集合，stem:[\le] 为 stem:[W] 上的预序（自反、传递；限制为偏序不改变后承关系），赋值 stem:[V : \mathrm{Prop} \to \mathrm{Up}(W, \le)] 满足 persistence。归纳定义世界 stem:[w \in W] 对公式的 forcing 关系 stem:[\mathcal{M}, w \Vdash A]（上下文明确时省去 stem:[\mathcal{M}]）：
 
@@ -133,7 +133,7 @@ w &\Vdash A \prec B &&\iff \exists v \le w.\, (v \Vdash A \text{ 且 } v \nVdash
 \end{align}
 ++++
 
-若按 stem:[\nVdash] 重写 \eqref{eq:bi-kripke-coimp}，得 stem:[w \nVdash A \prec B \iff \forall v \le w.\, (v \nVdash B \implies v \nVdash A)]，与 \eqref{eq:bi-kripke-imp} 形成镜像。同时，\eqref{eq:bi-kripke-coimp} 仍保持向上 persistence：若 stem:[w \Vdash A \prec B] 且 stem:[w \le w']，则存在 stem:[v \le w] 使 stem:[v \Vdash A] 且 stem:[v \nVdash B]，由传递性 stem:[v \le w']，故 stem:[w' \Vdash A \prec B]。将 stem:[A = \top] 代入 \eqref{eq:bi-kripke-coimp}，弱否定读作“在过去某个认知阶段 stem:[B] 尚未得到证实”：
+如果按 stem:[\nVdash] 重写 \eqref{eq:bi-kripke-coimp}，就得到 stem:[w \nVdash A \prec B \iff \forall v \le w.\, (v \nVdash B \implies v \nVdash A)]，与 \eqref{eq:bi-kripke-imp} 形成镜像。同时，\eqref{eq:bi-kripke-coimp} 仍保持 persistence：如果 stem:[w \Vdash A \prec B] 且 stem:[w \le w']，那么存在 stem:[v \le w] 使 stem:[v \Vdash A] 且 stem:[v \nVdash B]，由传递性有 stem:[v \le w']，所以 stem:[w' \Vdash A \prec B]。将 stem:[A = \top] 代入 \eqref{eq:bi-kripke-coimp}，co-negation 读作“在过去某个认知阶段 stem:[B] 尚未得到证实”：
 
 [stem]
 ++++
@@ -150,19 +150,19 @@ w \Vdash \neg\sim A
 \end{equation}
 ++++
 
-借用 Gödel–McKinsey–Tarski 翻译 stem:[\tau]，可将 BiInt 映入时态模态逻辑 stem:[\mathsf{S4.t}]：保持 stem:[\bot, \top, \land, \lor] 不变，令 stem:[\tau(p) = \Box p]、stem:[\tau(A \to B) = \Box(\tau(A) \to \tau(B))]、stem:[\tau(A \prec B) = \Diamond^{-}(\tau(A) \land \neg\tau(B))]（其中 stem:[\Box, \Diamond] 沿 stem:[\le] 向前，stem:[\Box^{-}, \Diamond^{-}] 沿 stem:[\ge] 向后）。这一嵌入是忠实的 cite:[wolter1998logics]，且 stem:[\tau(\neg\sim A)] 等价于 stem:[\Box\Box^{-}\tau(A)]。用 Kripke 模型也能看到 \eqref{eq:bi-neg-chain} 中的不等号均可严格成立：在三世界 V 形框架 stem:[w_0 < w_2]、stem:[w_1 < w_2]（stem:[w_0, w_1] 不可比）上取 stem:[V(p) = \{w_0, w_2\}]，可算出 stem:[\llbracket \sim p \rrbracket = \{w_1, w_2\}]、stem:[\llbracket \sim\sim p \rrbracket = \{w_0, w_2\}]，而 stem:[\llbracket \neg\sim p \rrbracket = \emptyset]，故 stem:[\neg\sim p] 严格强于 stem:[\sim\sim p]。
+借用 Gödel–McKinsey–Tarski 翻译 stem:[\tau]，可以将 BiInt 映入时态模态逻辑 stem:[\mathsf{S4.t}]：保持 stem:[\bot, \top, \land, \lor] 不变，令 stem:[\tau(p) = \Box p]、stem:[\tau(A \to B) = \Box(\tau(A) \to \tau(B))]、stem:[\tau(A \prec B) = \Diamond^{-}(\tau(A) \land \neg\tau(B))]（右侧的 stem:[\to, \neg] 为 stem:[\mathsf{S4.t}] 中的经典布尔联结词，stem:[\Box, \Diamond] 沿 stem:[\le] 向前，stem:[\Box^{-}, \Diamond^{-}] 沿 stem:[\ge] 向后）。这一嵌入是忠实的 cite:[wolter1998logics]，且 stem:[\tau(\neg\sim A)] 等价于 stem:[\Box\Box^{-}\tau(A)]。利用 Kripke 模型也可以逐段分离 \eqref{eq:bi-neg-chain} 中的每个不等号（记真值集 stem:[\llbracket A \rrbracket \triangleq \{w \in W \mid w \Vdash A\}]）：在三世界 V 形框架 stem:[w_0 < w_2]、stem:[w_1 < w_2]（stem:[w_0, w_1] 不可比）上取 stem:[V(p) = \{w_0, w_2\}]，算出 stem:[\llbracket \sim p \rrbracket = \{w_1, w_2\}]、stem:[\llbracket \sim\sim p \rrbracket = \{w_0, w_2\}] 而 stem:[\llbracket \neg\sim p \rrbracket = \emptyset]，可见 stem:[\neg\sim p] 严格强于 stem:[\sim\sim p]。其余三处严格不等同样可用最小框架分开：在两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 上有 stem:[\llbracket \sim\sim p \rrbracket = \emptyset \subsetneq \llbracket p \rrbracket \subsetneq \llbracket \neg\neg p \rrbracket = W]；在对偶的倒 V 形分叉框架 stem:[w_0 < w_1]、stem:[w_0 < w_2] 上取 stem:[V(p) = \{w_1\}]，则 stem:[\llbracket \neg\neg p \rrbracket = \{w_1\} \subsetneq W = \llbracket \sim\neg p \rrbracket]。
 
 === 与 Int 的基本性质对比
 
-先只看无前提的有效公式（记 stem:[\vDash_{\mathrm{BiInt}} A] 表示对一切模型 stem:[\mathcal{M}] 与世界 stem:[w] 均有 stem:[\mathcal{M}, w \Vdash A]）。BiInt 是 Int 的**保守扩张**：因为 BiInt 与 Int 共享完全相同的 Kripke 模型，且对不含 stem:[\prec] 的公式，forcing 关系从未用到 \eqref{eq:bi-kripke-coimp}，所以不含 stem:[\prec] 的公式在 BiInt 中有效当且仅当在 Int 中有效。尽管如此，加入 stem:[\prec] 后，Int 的多项基本性质都会改变。
+先只看无前提的有效公式（记 stem:[\vDash_{\mathrm{BiInt}} A] 表示对一切模型 stem:[\mathcal{M}] 和世界 stem:[w] 都有 stem:[\mathcal{M}, w \Vdash A]）。BiInt 是 Int 的**保守扩张**：因为 BiInt 和 Int 共享完全相同的 Kripke 模型，且对不含 stem:[\prec] 的公式，forcing 关系从未用到 \eqref{eq:bi-kripke-coimp}，所以不含 stem:[\prec] 的公式在 BiInt 中有效当且仅当在 Int 中有效。尽管如此，加入 stem:[\prec] 后，Int 的多项基本性质都会改变。
 
-先看排中律：stem:[A \lor \neg A] 依然不成立（例如两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 在 stem:[w_0] 处既不满足 stem:[p] 也不满足 stem:[\neg p]），但弱排中律 stem:[A \lor \sim A] 恒成立——这已由前文 stem:[\top \le A \lor \sim A] 证得，在 Kripke 模型中更直接：任取世界 stem:[w]，要么 stem:[w \Vdash A]，要么 stem:[w \nVdash A]（此时取 stem:[v = w] 即得 stem:[w \Vdash \sim A]）。
+先看排中律：stem:[A \lor \neg A] 依然不成立（例如两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 在 stem:[w_0] 处既不满足 stem:[p] 也不满足 stem:[\neg p]），但弱排中律 stem:[A \lor \sim A] 总是成立——这已由前文 stem:[\top \le A \lor \sim A] 证得，在 Kripke 模型中更直接：任取世界 stem:[w]，要么 stem:[w \Vdash A]，要么 stem:[w \nVdash A]（此时取 stem:[v = w] 就得到 stem:[w \Vdash \sim A]）。
 
-正因为 stem:[\vDash_{\mathrm{BiInt}} p \lor \sim p] 恒成立，而对原子命题 stem:[p] 既不满足 stem:[\vDash_{\mathrm{BiInt}} p]（单世界 stem:[V(p) = \emptyset] 反例）也不满足 stem:[\vDash_{\mathrm{BiInt}} \sim p]（单世界 stem:[V(p) = \{w_0\}] 反例），Int 的 **disjunction property**（若 stem:[\vdash A \lor B]，则 stem:[\vdash A] 或 stem:[\vdash B]）在 BiInt 中失效。
+正因为 stem:[\vDash_{\mathrm{BiInt}} p \lor \sim p] 总是成立，而对原子命题 stem:[p] 而言，stem:[\vDash_{\mathrm{BiInt}} p]（单世界 stem:[V(p) = \emptyset] 为反例）和 stem:[\vDash_{\mathrm{BiInt}} \sim p]（单世界 stem:[V(p) = \{w_0\}] 为反例）都不成立，Int 的 **disjunction property**（如果 stem:[\vdash A \lor B]，则 stem:[\vdash A] 或 stem:[\vdash B]）在 BiInt 中失效。
 
-再看矛盾律：stem:[(A \land \neg A) \to \bot] 仍有效，而 stem:[(A \land \sim A) \to \bot] 失效：在上述两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 中，stem:[w_1 \Vdash p]；同时因 stem:[w_0 \le w_1] 且 stem:[w_0 \nVdash p]，有 stem:[w_1 \Vdash \sim p]，故 stem:[w_1 \Vdash p \land \sim p]。也就是说，stem:[\sim] 在单个世界内是 **paraconsistent**（次协调）的，允许 stem:[A] 与 stem:[\sim A] 共存。（不过下一节会看到，若换成全局后承关系，带前提的 stem:[A \land \sim A \vdash_{\mathrm{sBIL}} \bot] 反而成立。）
+再看矛盾律：stem:[(A \land \neg A) \to \bot] 仍有效，而 stem:[(A \land \sim A) \to \bot] 失效。在上述两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 中，stem:[w_1 \Vdash p]；同时因 stem:[w_0 \le w_1] 且 stem:[w_0 \nVdash p]，有 stem:[w_1 \Vdash \sim p]，所以 stem:[w_1 \Vdash p \land \sim p]。也就是说，stem:[\sim] 在单个世界内是 **paraconsistent**（次协调）的，允许 stem:[A] 和 stem:[\sim A] 共存。不过下一节会看到，如果换成全局后承关系，带前提的 stem:[A \land \sim A \vDash_{\mathrm{sBIL}} \bot] 反而成立。
 
-另外，stem:[A \prec B] 不能化约为 stem:[A \land \sim B] 或 stem:[A \land \neg B]。由 \eqref{eq:bi-kripke-coimp} 与 persistence 易知 stem:[(A \prec B) \to A] 与 stem:[(A \prec B) \to \sim B] 均有效，但反向公式 stem:[(A \land \sim B) \to (A \prec B)] 在两世界链 stem:[w_0 < w_1]、stem:[V(p) = V(q) = \{w_1\}] 的 stem:[w_1] 处失效：stem:[w_1] 同时满足 stem:[p] 与 stem:[\sim q]（由 stem:[w_0] 见证），却不存在同一个 stem:[v \le w_1] 使 stem:[v \Vdash p] 且 stem:[v \nVdash q]。类似地，stem:[(A \prec B) \to \neg B] 在 stem:[V(p) = \{w_0, w_1\}]、stem:[V(q) = \{w_1\}] 的 stem:[w_0] 处失效。就元逻辑性质而言，BiInt 仍满足有限模型性与可判定性 cite:[wolter1998logics]，也满足 Craig interpolation cite:[rauszer1980algebraic,kowalski2017analytic]（Rauszer 的早期证明有疏漏，后由 Kowalski 与 Ono 借助 analytic cut 给出严格证明）。
+另外，stem:[A \prec B] 不能化约为 stem:[A \land \sim B] 或 stem:[A \land \neg B]。由 \eqref{eq:bi-kripke-coimp} 和 persistence 容易看出 stem:[(A \prec B) \to A] 和 stem:[(A \prec B) \to \sim B] 都有效，但反向公式 stem:[(A \land \sim B) \to (A \prec B)] 在两世界链 stem:[w_0 < w_1]、stem:[V(p) = V(q) = \{w_1\}] 的 stem:[w_1] 处失效：stem:[w_1] 同时满足 stem:[p] 和 stem:[\sim q]（由 stem:[w_0] 见证），却不存在同一个 stem:[v \le w_1] 使 stem:[v \Vdash p] 且 stem:[v \nVdash q]。类似地，stem:[(A \prec B) \to \neg B] 在 stem:[V(p) = \{w_0, w_1\}]、stem:[V(q) = \{w_1\}] 的 stem:[w_0] 处失效。就元逻辑性质而言，BiInt 仍满足有限模型性和可判定性 cite:[wolter1998logics]，也满足 Craig interpolation cite:[rauszer1980algebraic,kowalski2017analytic]（Rauszer 的早期证明有疏漏，后由 Kowalski 和 Ono 借助 analytic cut 给出严格证明）。
 
 [cols="1,1,1,2", options="header"]
 |===
@@ -206,9 +206,9 @@ w \Vdash \neg\sim A
 \Gamma \vDash_{\mathrm{sBIL}} A \iff \forall \mathcal{M}.\, (\mathcal{M} \Vdash \Gamma \implies \mathcal{M} \Vdash A)
 ++++
 
-Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则 stem:[\frac{A}{\neg\sim A}]（下称 DN 规则），在处理带前提推演时既允许对前提派生出的公式使用该规则，又同时声称系统满足标准演绎定理 cite:[rauszer1974formalization,rauszer1980algebraic]。两者并不相容。直到 2020 年，Goré 与 Shillito 借助广义 Hilbert 演算（以 consecution stem:[\Gamma \vdash A] 为推导对象）并配合 Coq（现 Rocq）形式化验证 cite:[gore2020biintuitionistic,shillito2023foundations]，才厘清这一混淆，将 BiInt 严格拆分为 wBIL（弱双直觉主义逻辑）与 sBIL（强双直觉主义逻辑）。
+Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则 stem:[\frac{A}{\neg\sim A}]（下称 DN 规则），在处理带前提推演时既允许对前提派生出的公式使用该规则，又同时声称系统满足标准演绎定理 cite:[rauszer1974formalization,rauszer1980algebraic]。两者并不相容。直到 2020 年，Goré 和 Shillito 借助广义 Hilbert 演算（以 consecution stem:[\Gamma \vdash A] 为推导对象）并配合 Coq（现 Rocq）形式化验证 cite:[gore2020biintuitionistic,shillito2023foundations]，才厘清这一混淆，将 BiInt 严格拆分为 wBIL（弱双直觉主义逻辑）和 sBIL（强双直觉主义逻辑）。
 
-对应的两个广义 Hilbert 演算 **wBIH** 与 **sBIH** 共享同一组公理模式 stem:[\mathsf{A}_{\mathrm{BI}}]：包括 Int 的全部公理（含 stem:[\bot \to A] 与 stem:[A \to \top]），加上 Rauszer 给出的四条 co-implication 公理：
+对应的两个广义 Hilbert 演算 **wBIH** 和 **sBIH** 共享同一组公理模式 stem:[\mathsf{A}_{\mathrm{BI}}]：包括 Int 的全部公理（含 stem:[\bot \to A] 和 stem:[A \to \top]），加上由 Rauszer 体系精简出的四条 co-implication 公理：
 
 ++++
 \begin{align}
@@ -219,9 +219,9 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 \end{align}
 ++++
 
-（前文已证 \eqref{eq:bi-ax-b2} 在任意 bi-Heyting algebra 中成立；其逆命题 stem:[\sim(A \to B) \to (A \prec B)] 并不有效：在三世界分叉框架 stem:[w_0 < w_1]、stem:[w_0 < w_2] 上取 stem:[V(p) = \{w_1\}]、stem:[V(q) = \emptyset]，stem:[w_0 \nVdash p \to q] 故 stem:[w_2 \Vdash \sim(p \to q)]，但 stem:[w_2] 之下无世界满足 stem:[p]，故 stem:[w_2 \nVdash p \prec q]。）
+前文已经证明 \eqref{eq:bi-ax-b2} 在任意 bi-Heyting algebra 中成立，而它的逆命题 stem:[\sim(A \to B) \to (A \prec B)] 并不有效：在三世界分叉框架 stem:[w_0 < w_1]、stem:[w_0 < w_2] 上取 stem:[V(p) = \{w_1\}]、stem:[V(q) = \emptyset]，则 stem:[w_0 \nVdash p \to q]，所以 stem:[w_2 \Vdash \sim(p \to q)]；但 stem:[w_2] 之下没有世界满足 stem:[p]，因此 stem:[w_2 \nVdash p \prec q]。
 
-两个演算的初始规则与 modus ponens（stem:[\textsc{MP}]）也完全一致，唯一的差别在于 DN 规则是否允许保留上下文 stem:[\Gamma]：
+两个演算的初始规则和 modus ponens（stem:[\textsc{MP}]）也完全一致，唯一的差别在于 DN 规则是否允许保留上下文 stem:[\Gamma]：
 
 [stem]
 ++++
@@ -234,19 +234,21 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 \end{array}
 ++++
 
-其中 wBIH 采用 stem:[\textsc{DN}_w]，sBIH 采用 stem:[\textsc{DN}_s]。为了看清 \eqref{eq:bi-ax-b1}–\eqref{eq:bi-ax-b4} 加上 DN 为何足以刻画伴随式 \eqref{eq:bi-ha-coimp}，假设已证 stem:[\Gamma \vdash A \to (B \lor C)]（在 wBIH 中取 stem:[\Gamma = \emptyset]），逆方向可按五步推出：
+其中 wBIH 采用 stem:[\textsc{DN}_w]，sBIH 采用 stem:[\textsc{DN}_s]。为了看清 \eqref{eq:bi-ax-b1}–\eqref{eq:bi-ax-b4} 加上 DN 为何足以刻画伴随式 \eqref{eq:bi-ha-coimp}，假设已证 stem:[\Gamma \vdash A \to (B \lor C)]（在 wBIH 中取 stem:[\Gamma = \emptyset]），逆方向可以按五步推出：
 
 . 应用 DN，得 stem:[\Gamma \vdash \neg\sim(A \to (B \lor C))]；
 . 实例化 \eqref{eq:bi-ax-b2} 得 stem:[(A \prec (B \lor C)) \to \sim(A \to (B \lor C))]；
-. 用 Int 的逆否定理 stem:[(X \to Y) \to (\neg Y \to \neg X)] 与 stem:[\textsc{MP}]，得 stem:[\Gamma \vdash \neg(A \prec (B \lor C))]；
+. 用 Int 的逆否定理 stem:[(X \to Y) \to (\neg Y \to \neg X)] 和 stem:[\textsc{MP}]，得 stem:[\Gamma \vdash \neg(A \prec (B \lor C))]；
 . 对 \eqref{eq:bi-ax-b3} 同样取逆否，得 stem:[\Gamma \vdash \neg((A \prec B) \prec C)]；
-. 结合 \eqref{eq:bi-ax-b4} 与 stem:[\textsc{MP}]，得 stem:[\Gamma \vdash (A \prec B) \to C]。
+. 结合 \eqref{eq:bi-ax-b4} 和 stem:[\textsc{MP}]，得 stem:[\Gamma \vdash (A \prec B) \to C]。
 
-而由 stem:[\Gamma \vdash (A \prec B) \to C] 推回 stem:[\Gamma \vdash A \to (B \lor C)] 只需把 \eqref{eq:bi-ax-b1} 与析取单调性合并，不必用到 DN。因此，按 stem:[\emptyset \vdash X \leftrightarrow Y] 取商得到的 Lindenbaum–Tarski 代数是 bi-Heyting algebra，所有在 bi-Heyting algebra 上恒成立的不等式（包括 \eqref{eq:bi-neg-chain} 与 \eqref{eq:bi-modal-k}）都是 wBIH 与 sBIH 的无前提定理；由此可进一步证得 wBIH 与 sBIH 分别相对 stem:[\vDash_{\mathrm{wBIL}}] 与 stem:[\vDash_{\mathrm{sBIL}}] 可靠且强完备 cite:[gore2020biintuitionistic]。
+而由 stem:[\Gamma \vdash (A \prec B) \to C] 推回 stem:[\Gamma \vdash A \to (B \lor C)] 只需把 \eqref{eq:bi-ax-b1} 和析取单调性合并，不必用到 DN。因此，按 stem:[\emptyset \vdash X \leftrightarrow Y] 取商得到的 Lindenbaum–Tarski 代数是 bi-Heyting algebra，所有在 bi-Heyting algebra 上恒成立的不等式（包括 \eqref{eq:bi-neg-chain} 和 \eqref{eq:bi-modal-k}）都是 wBIH 和 sBIH 的无前提定理；由此可以进一步证得 wBIH 和 sBIH 分别相对 stem:[\vDash_{\mathrm{wBIL}}] 和 stem:[\vDash_{\mathrm{sBIL}}] 可靠且强完备 cite:[gore2020biintuitionistic]。
 
-这一分裂长达四十余年才获纠正，只因早期研究多半关注空前提定理集，而在 stem:[\Gamma = \emptyset] 时两者证明出的公式完全一致：对 sBIH 中 stem:[\emptyset \vdash A] 的推导做高度归纳，每一步 stem:[\textsc{MP}] 与 stem:[\textsc{DN}_s] 都保持上下文为空，因此每次 stem:[\textsc{DN}_s] 的应用同时也是 stem:[\textsc{DN}_w] 的合法实例。
+这一分裂持续了四十余年才得到纠正，原因在于早期研究多半只关注空前提定理集，而在 stem:[\Gamma = \emptyset] 时两者证明出的公式完全一致：对 sBIH 中 stem:[\emptyset \vdash A] 的推导做高度归纳，每一步 stem:[\textsc{MP}] 和 stem:[\textsc{DN}_s] 都保持上下文为空，因此每次 stem:[\textsc{DN}_s] 的应用同时也是 stem:[\textsc{DN}_w] 的合法实例。
 
-一旦允许非空前提，分歧立刻出现。在 sBIH 中，从 stem:[p \vdash_{\mathrm{sBIH}} p] 施用 stem:[\textsc{DN}_s] 可得 stem:[p \vdash_{\mathrm{sBIH}} \neg\sim p]；若此时套用标准演绎定理，就会推出 stem:[\emptyset \vdash_{\mathrm{sBIH}} p \to \neg\sim p]。但在两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 中，stem:[w_1 \Vdash p] 而 stem:[w_1 \Vdash \sim p]，故 stem:[w_1 \nVdash \neg\sim p]，从而 stem:[w_1 \nVdash p \to \neg\sim p]。因此 stem:[p \nvdash_{\mathrm{wBIH}} \neg\sim p]，且 sBIH 绝不满足标准演绎定理。类似地，带前提的弱矛盾律在两者中也表现不同：前文已证 stem:[p \land \sim p \nvdash_{\mathrm{wBIH}} \bot]；但在 sBIH 中，若假设 stem:[\mathcal{M} \Vdash p \land \sim p]，则一切世界都满足 stem:[p]，没有任何世界能满足 stem:[\sim p]，由于 stem:[W] 非空，stem:[p \land \sim p \vDash_{\mathrm{sBIL}} \bot] 反而空真（语法上先取左合取支得 stem:[p]，再用 stem:[\textsc{DN}_s] 得 stem:[\neg\sim p]，与右支 stem:[\sim p] 合并即得 stem:[\bot]）。（即便在带前提情形下，sBIL 对不含 stem:[\prec] 的公式仍是 Int 的保守扩张：若 stem:[\Gamma \nvDash_{\mathrm{Int}} A]，取反例模型并截取反例世界 stem:[w_0] 生成的上闭子模型 stem:[{\uparrow} w_0]，因 stem:[\Gamma] 不含 stem:[\prec]，由 persistence 有 stem:[{\uparrow} w_0 \Vdash \Gamma] 而 stem:[w_0 \nVdash A]。）
+一旦允许非空前提，分歧立刻出现。在 sBIH 中，从 stem:[p \vdash_{\mathrm{sBIH}} p] 应用 stem:[\textsc{DN}_s] 可以得到 stem:[p \vdash_{\mathrm{sBIH}} \neg\sim p]；如果此时套用标准演绎定理，就会推出 stem:[\emptyset \vdash_{\mathrm{sBIH}} p \to \neg\sim p]。但在两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 中，stem:[w_1 \Vdash p] 而 stem:[w_1 \Vdash \sim p]，所以 stem:[w_1 \nVdash \neg\sim p]，从而 stem:[w_1 \nVdash p \to \neg\sim p]。因此 stem:[p \nvdash_{\mathrm{wBIH}} \neg\sim p]，且 sBIH 不满足标准演绎定理。类似地，带前提的弱矛盾律在两者中也表现不同：前文已证 stem:[p \land \sim p \nvdash_{\mathrm{wBIH}} \bot]；但在 sBIH 中，如果假设 stem:[\mathcal{M} \Vdash p \land \sim p]，则一切世界都满足 stem:[p]，没有任何世界能满足 stem:[\sim p]，由于 stem:[W] 非空，stem:[p \land \sim p \vDash_{\mathrm{sBIL}} \bot] 反而空真。在语法上，只需先取左合取支得 stem:[p]，再用 stem:[\textsc{DN}_s] 得 stem:[\neg\sim p]，与右支 stem:[\sim p] 合并就推出 stem:[\bot]。
+
+尽管如此，即便在带前提的情形下，sBIL 对不含 stem:[\prec] 的公式仍是 Int 的保守扩张：如果 stem:[\Gamma \nvDash_{\mathrm{Int}} A]（其中 stem:[\Gamma] 和 stem:[A] 都不含 stem:[\prec]），取反例模型并截取反例世界 stem:[w_0] 生成的上闭子模型 stem:[{\uparrow} w_0]，由 Int 的生成子模型真值不变性与 persistence 可知 stem:[{\uparrow} w_0 \Vdash \Gamma] 且在子模型中仍有 stem:[w_0 \nVdash A]，因此 stem:[\Gamma \nvDash_{\mathrm{sBIL}} A]。
 
 对 wBIH，标准的演绎定理成立：
 
@@ -255,7 +257,7 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 \Gamma, A \vdash_{\mathrm{wBIH}} B \iff \Gamma \vdash_{\mathrm{wBIH}} A \to B
 ++++
 
-归纳证明仅需补查 stem:[\textsc{DN}_w]：若 stem:[\Gamma, A \vdash_{\mathrm{wBIH}} \neg\sim B_0] 源自 stem:[\emptyset \vdash_{\mathrm{wBIH}} B_0]，则直接对其应用 stem:[\textsc{DN}_w] 得 stem:[\Gamma \vdash_{\mathrm{wBIH}} \neg\sim B_0]，再配以 Int 公理 stem:[X \to (A \to X)] 即得 stem:[\Gamma \vdash_{\mathrm{wBIH}} A \to \neg\sim B_0]。
+归纳证明只需补查 stem:[\textsc{DN}_w]：如果 stem:[\Gamma, A \vdash_{\mathrm{wBIH}} \neg\sim B_0] 来自 stem:[\emptyset \vdash_{\mathrm{wBIH}} B_0]，可以直接对其应用 stem:[\textsc{DN}_w] 得到 stem:[\Gamma \vdash_{\mathrm{wBIH}} \neg\sim B_0]，再结合 Int 公理 stem:[X \to (A \to X)] 推出 stem:[\Gamma \vdash_{\mathrm{wBIH}} A \to \neg\sim B_0]。
 
 对 sBIH，上述步骤失效，必须改写为**修正演绎定理** cite:[gore2020biintuitionistic]：
 
@@ -266,18 +268,18 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 \end{equation}
 ++++
 
-其中 stem:[(\neg\sim)^0 A = A]，stem:[(\neg\sim)^{k + 1} A = \neg\sim\bigl((\neg\sim)^k A\bigr)]。反向只需在上下文 stem:[\Gamma, A] 中对 stem:[A] 连续应用 stem:[n] 次 stem:[\textsc{DN}_s] 并施用 stem:[\textsc{MP}]。正向对 stem:[\Gamma, A \vdash_{\mathrm{sBIH}} B] 的推导做结构归纳：
+其中 stem:[(\neg\sim)^0 A = A]，stem:[(\neg\sim)^{k + 1} A = \neg\sim\bigl((\neg\sim)^k A\bigr)]。反向只需在上下文 stem:[\Gamma, A] 中对 stem:[A] 连续应用 stem:[n] 次 stem:[\textsc{DN}_s] 并应用 stem:[\textsc{MP}]。正向对 stem:[\Gamma, A \vdash_{\mathrm{sBIH}} B] 的推导做结构归纳：
 
-* 若末步为 stem:[\textsc{El}] 或 stem:[\textsc{Ax}]，取 stem:[n = 0]，与 Int 相同；
-* 若末步为 stem:[\textsc{MP}]，由归纳假设存在 stem:[m, k \in \mathbb{N}] 使 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^m A \to (C \to B)] 与 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^k A \to C]。令 stem:[n = \max(m, k)]。由 \eqref{eq:bi-neg-chain} 与 \eqref{eq:bi-modal-k}，对任意 stem:[X] 有定理 stem:[\neg\sim X \to X] 且 stem:[\neg\sim] 保持蕴含单调，故 stem:[\vdash (\neg\sim)^n A \to (\neg\sim)^m A] 与 stem:[\vdash (\neg\sim)^n A \to (\neg\sim)^k A]。结合 Int 的分配公理 stem:[(X \to (Y \to Z)) \to ((X \to Y) \to (X \to Z))]，即得 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^n A \to B]；
-* 若末步为 stem:[\textsc{DN}_s]，前提为 stem:[\Gamma, A \vdash_{\mathrm{sBIH}} B_0]（stem:[B = \neg\sim B_0]）。由归纳假设存在 stem:[n] 使 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^n A \to B_0]。对其应用 stem:[\textsc{DN}_s]，得 stem:[\Gamma \vdash_{\mathrm{sBIH}} \neg\sim\bigl((\neg\sim)^n A \to B_0\bigr)]，再结合 \eqref{eq:bi-modal-k} 与 stem:[\textsc{MP}]，即得 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^{n + 1} A \to \neg\sim B_0]。
+* 如果末步为 stem:[\textsc{El}] 或 stem:[\textsc{Ax}]，取 stem:[n = 0]，与 Int 相同；
+* 如果末步为 stem:[\textsc{MP}]，由归纳假设存在 stem:[m, k \in \mathbb{N}] 使 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^m A \to (C \to B)] 且 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^k A \to C]。令 stem:[n = \max(m, k)]。反复实例化 \eqref{eq:bi-neg-chain} 中的定理 stem:[\neg\sim X \to X] 并利用 stem:[\to] 的传递性，即可推出 stem:[\vdash (\neg\sim)^n A \to (\neg\sim)^m A] 和 stem:[\vdash (\neg\sim)^n A \to (\neg\sim)^k A]。再结合 Int 的分配公理 stem:[(X \to (Y \to Z)) \to ((X \to Y) \to (X \to Z))]，就得到 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^n A \to B]；
+* 如果末步为 stem:[\textsc{DN}_s]，前提为 stem:[\Gamma, A \vdash_{\mathrm{sBIH}} B_0]（stem:[B = \neg\sim B_0]）。由归纳假设存在 stem:[n] 使 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^n A \to B_0]。对其应用 stem:[\textsc{DN}_s]，得 stem:[\Gamma \vdash_{\mathrm{sBIH}} \neg\sim\bigl((\neg\sim)^n A \to B_0\bigr)]，再结合 \eqref{eq:bi-modal-k} 和 stem:[\textsc{MP}]，便得到 stem:[\Gamma \vdash_{\mathrm{sBIH}} (\neg\sim)^{n + 1} A \to \neg\sim B_0]。
 
-与模态逻辑 S4 不同（S4 中 stem:[\Box\Box A \leftrightarrow \Box A]，故 stem:[n = 1] 已足够），\eqref{eq:sbil-dt} 中的 stem:[n] 不能固定为 stem:[1]。对照 \eqref{eq:bi-zigzag}，stem:[w \Vdash (\neg\sim)^n A] 意味着从 stem:[w] 出发经 stem:[n] 次“先上后下”折返所能到达的世界全部满足 stem:[A]。在 M 形五世界框架 stem:[w_0 < v_1 > w_1 < v_2 > w_2] 上取向上闭集 stem:[V(p) = \{w_0, v_1, w_1, v_2\}]：从 stem:[w_0] 出发一步折返仅能到达 stem:[\{w_0, v_1, w_1\}]，故 stem:[w_0 \Vdash \neg\sim p]；但两步折返 stem:[w_0 < v_1 > w_1 < v_2 > w_2] 会触及不满足 stem:[p] 的 stem:[w_2]，因此 stem:[w_0 \nVdash (\neg\sim)^2 p]。同理，在更长的锯齿链上，stem:[(\neg\sim)^n p] 严格弱于 stem:[(\neg\sim)^{n + 1} p]。
+与模态逻辑 S4 不同（S4 中 stem:[\Box\Box A \leftrightarrow \Box A]，所以 stem:[n = 1] 已经足够），\eqref{eq:sbil-dt} 中的 stem:[n] 不能固定为 stem:[1]。对照 \eqref{eq:bi-zigzag}，stem:[w \Vdash (\neg\sim)^n A] 意味着从 stem:[w] 出发经 stem:[n] 次“先上后下”折返所能到达的世界全部满足 stem:[A]。在 M 形五世界框架 stem:[w_0 < v_1 > w_1 < v_2 > w_2] 上取向上闭集 stem:[V(p) = \{w_0, v_1, w_1, v_2\}]：从 stem:[w_0] 出发一步折返仅能到达 stem:[\{w_0, v_1, w_1\}]，所以 stem:[w_0 \Vdash \neg\sim p]；但两步折返 stem:[w_0 < v_1 > w_1 < v_2 > w_2] 会触及不满足 stem:[p] 的 stem:[w_2]，因此 stem:[w_0 \nVdash (\neg\sim)^2 p]。同理，在更长的锯齿链上，stem:[(\neg\sim)^n p] 严格弱于 stem:[(\neg\sim)^{n + 1} p]。
 
-回扣前文关于同余关系的结论，wBIL 与 sBIL 在代数语义上的区别同样清晰。记全体 bi-Heyting algebra 构成的类为 stem:[\mathsf{BiHA}]：
+呼应前文关于同余关系的结论，wBIL 和 sBIL 在代数语义上的区别同样清晰。记全体 bi-Heyting algebra 构成的类为 stem:[\mathsf{BiHA}]：
 
-* **sBIL（保持真值）**：stem:[\Gamma \vDash_{\mathrm{sBIL}} A] 当且仅当对一切 stem:[H \in \mathsf{BiHA}] 与同态赋值 stem:[v]，若 stem:[v[\Gamma\] \subseteq \{1\}] 则 stem:[v(A) = 1]（保持最大元 stem:[1]）。在 abstract algebraic logic（AAL）中，因为上述五步伴随推导对任意 stem:[\Gamma] 均可用 stem:[\textsc{DN}_s] 完成，关系 stem:[X \equiv_\Gamma Y \triangleq (\Gamma \vdash_{\mathrm{sBIH}} X \leftrightarrow Y)] 正是与 stem:[\neg\sim] 封闭滤子对应的同余关系；由此 sBIL 在 Leibniz hierarchy 中位于高层，是对 stem:[\mathsf{BiHA}] finitely algebraizable 的 implicative 逻辑（等价公式为 stem:[A \leftrightarrow B]，定义等式为 stem:[A \approx \top]），对应 stem:[\mathsf{BiHA}] 的 quasi-equational theory cite:[deakin2025biintuitionistic]。
-* **wBIL（保持 truth degree）**：stem:[\Gamma \vDash_{\mathrm{wBIL}} A] 当且仅当存在有限子集 stem:[\{B_1, \dots, B_k\} \subseteq \Gamma]（stem:[k = 0] 时空合取取 stem:[\top]），使对一切 stem:[H \in \mathsf{BiHA}] 与赋值 stem:[v] 有 stem:[v(B_1) \land \dots \land v(B_k) \le v(A)]（等价于对一切 stem:[H] 中的普通格滤子 stem:[F]，若 stem:[v[\Gamma\] \subseteq F] 则 stem:[v(A) \in F]）。在 wBIL 中，stem:[X \equiv_\Gamma Y] 不再构成同余：取 stem:[\Gamma = \{p\}]，虽有 stem:[p \vdash_{\mathrm{wBIH}} p \leftrightarrow \top]，却不能推出 stem:[p \vdash_{\mathrm{wBIH}} \sim p \leftrightarrow \sim\top]（否则因 stem:[\sim\top \leftrightarrow \bot] 将推出 stem:[p \vdash_{\mathrm{wBIH}} \neg\sim p]）。Deakin 与 Shillito 证明并用 Rocq 形式化了这一结果 cite:[deakin2025biintuitionistic]：wBIL 在 Leibniz hierarchy 中位置低得多——仅是 equivalential 而非 finitely equivalential（需借助无限等价公式族 stem:[\{(\neg\sim)^n(A \leftrightarrow B) \mid n \in \mathbb{N}\}]），在标准 AAL 意义下也缺乏以 stem:[\mathsf{BiHA}] 为模型的代数语义。
+* **sBIL（保持真值）**：stem:[\Gamma \vDash_{\mathrm{sBIL}} A] 当且仅当对一切 stem:[H \in \mathsf{BiHA}] 和同态赋值 stem:[v]，如果 stem:[v[\Gamma\] \subseteq \{1\}] 则 stem:[v(A) = 1]（保持最大元 stem:[1]）。在 abstract algebraic logic（AAL）中，因为上述五步伴随推导对任意 stem:[\Gamma] 都可以用 stem:[\textsc{DN}_s] 完成，等价关系 stem:[X \equiv_\Gamma Y \triangleq (\Gamma \vdash_{\mathrm{sBIH}} X \leftrightarrow Y)] 正好对应 Lindenbaum–Tarski 代数中对 stem:[\neg\sim] 封闭的理论滤子 stem:[\{[X\] \mid \Gamma \vdash_{\mathrm{sBIH}} X\}] 所诱导的同余关系；由此 sBIL 在 Leibniz hierarchy 中位于高层，是相对 stem:[\mathsf{BiHA}] finitely algebraizable 的 implicative 逻辑（等价公式为 stem:[A \leftrightarrow B]，定义等式为 stem:[A \approx \top]），对应 stem:[\mathsf{BiHA}] 的 quasi-equational theory cite:[deakin2025biintuitionistic]。
+* **wBIL（保持 truth degree）**：stem:[\Gamma \vDash_{\mathrm{wBIL}} A] 当且仅当存在有限子集 stem:[\{B_1, \dots, B_k\} \subseteq \Gamma]（stem:[k = 0] 时空合取取 stem:[\top]），使对一切 stem:[H \in \mathsf{BiHA}] 和赋值 stem:[v] 都有 stem:[v(B_1) \land \dots \land v(B_k) \le v(A)]（由 wBIL 的紧致性可知，这等价于对一切 stem:[H] 中的普通格滤子 stem:[F]，如果 stem:[v[\Gamma\] \subseteq F] 则 stem:[v(A) \in F]）。在 wBIL 中，stem:[X \equiv_\Gamma Y] 不再构成同余：取 stem:[\Gamma = \{p\}]，虽然有 stem:[p \vdash_{\mathrm{wBIH}} p \leftrightarrow \top]，却不能推出 stem:[p \vdash_{\mathrm{wBIH}} \sim p \leftrightarrow \sim\top]（否则由 stem:[\sim\top \leftrightarrow \bot] 将推出 stem:[p \vdash_{\mathrm{wBIH}} \neg\sim p]）。Deakin 和 Shillito 证明并用 Rocq 形式化了这一结果 cite:[deakin2025biintuitionistic]：wBIL 在 Leibniz hierarchy 中位置低得多——它只是 equivalential 的，而不是 finitely equivalential 的（必须借助无限等价公式族 stem:[\{(\neg\sim)^n(A \leftrightarrow B) \mid n \in \mathbb{N}\}] 才能刻画全语言上下文下的可替换性），在标准 AAL 意义下既不是 algebraizable 的，也缺乏以 stem:[\mathsf{BiHA}] 为模型的代数语义。
 
 [cols="1,2,2", options="header"]
 |===
@@ -288,8 +290,8 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 | 全局后承（整模型内保持有效）
 
 | 代数语义
-| 保持 truth degree（对应全体格滤子；非 algebraizable）
-| 保持最大元 stem:[1]（对应 stem:[\neg\sim] 封闭滤子；finitely algebraizable）
+| 保持 truth degree（对应全体格滤子；不是 algebraizable 的）
+| 保持最大元 stem:[1]（对应 stem:[\neg\sim] 封闭滤子；是 finitely algebraizable 的）
 
 | DN 规则
 | stem:[\textsc{DN}_w]：仅限空前提定理使用
@@ -310,7 +312,7 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 
 === 证明论：矢列演算的困境与突破
 
-为 Int 构造对称的多结论平面矢列演算（Maehara 风格）时，只需在 stem:[\Gamma \vdash A \to B, \Delta] 的右规则中丢弃右侧旁公式 stem:[\Delta]。Rauszer 据此写出对称的矢列演算 **LHB** cite:[rauszer1974formalization]：平面矢列 stem:[\Gamma \vdash \Delta] 语义上解释为 stem:[\bigwedge \Gamma \le \bigvee \Delta]，stem:[\land, \lor, \top, \bot] 取标准规则，stem:[\to] 与 stem:[\prec] 的规则如下：
+为 Int 构造对称的多结论平面矢列演算（Maehara 风格）时，只需在 stem:[\Gamma \vdash A \to B, \Delta] 的右规则中丢弃右侧旁公式 stem:[\Delta]。Rauszer 据此写出对称的矢列演算 **LHB** cite:[rauszer1974formalization]：平面矢列 stem:[\Gamma \vdash \Delta] 语义上解释为 stem:[\bigwedge \Gamma \le \bigvee \Delta]，stem:[\land, \lor, \top, \bot] 取标准规则，stem:[\to] 和 stem:[\prec] 的规则如下：
 
 [stem]
 ++++
@@ -322,9 +324,9 @@ Rauszer 在 1974 年的公理化工作中引入了类似模态必然化的规则
 \end{array}
 ++++
 
-stem:[\to] 右规则丢弃 stem:[\Delta] 是为了避免从 stem:[p \vdash p, \bot] 推出排中律 stem:[\vdash p, \neg p]；对偶地，stem:[\prec] 左规则丢弃 stem:[\Gamma] 是为了避免从 stem:[\top, p \vdash p] 推出 stem:[\top \prec p, p \vdash \emptyset]。注意，从 stem:[\emptyset \vdash A] 经弱化得 stem:[\top \vdash A]，应用 stem:[({\prec}\textsc{-L})] 得 stem:[\sim A \vdash \emptyset]，再弱化并应用 stem:[({\to}\textsc{-R})] 即得 stem:[\emptyset \vdash \neg\sim A]；由于 stem:[({\prec}\textsc{-L})] 强制清空左侧上下文，加上 Cut 规则后的 LHB 捕获的是 wBIL 而非 sBIL。
+stem:[\to] 右规则丢弃 stem:[\Delta] 是为了避免从 stem:[p \vdash p, \bot] 推出排中律 stem:[\vdash p, \neg p]；对偶地，stem:[\prec] 左规则丢弃 stem:[\Gamma] 是为了避免从 stem:[\top, p \vdash p] 推出 stem:[\top \prec p, p \vdash \emptyset]。注意，从 stem:[\emptyset \vdash A] 经弱化得到 stem:[\top \vdash A]，应用 stem:[({\prec}\textsc{-L})] 得到 stem:[\sim A \vdash \emptyset]，再弱化并应用 stem:[({\to}\textsc{-R})] 就推出 stem:[\emptyset \vdash \neg\sim A]；由于 stem:[({\prec}\textsc{-L})] 强制清空左侧上下文，加上 Cut 规则后的 LHB 刻画的是 wBIL（有限前提情形，由紧致性与一般 wBIL 一致）而非 sBIL。
 
-Rauszer 曾宣称 LHB 满足切割消除，但 Crolard cite:[crolard2001subtractive] 以及 Pinto 与 Uustalu cite:[pinto2018proof] 指出这一结论并不成立。考虑如下有效矢列（在任意满足 stem:[p] 的世界 stem:[w]，要么 stem:[w \Vdash q]，要么 stem:[w \nVdash q] 从而 stem:[w \Vdash p \prec q]，由 persistence 对一切 stem:[v \ge w] 均有 stem:[v \Vdash p \prec q]，进而 stem:[w \Vdash r \to ((p \prec q) \land r)]）：
+Rauszer 曾宣称 LHB 满足切消除，Crolard cite:[crolard2001subtractive] 也在其 subtractive logic 矢列演算中沿用了这一结论；然而 Pinto 和 Uustalu cite:[pinto2018proof] 给出反例，一并推翻了这些宣称。考虑如下矢列：
 
 ++++
 \begin{equation}\label{eq:pu-ce}
@@ -332,7 +334,7 @@ p \;\vdash\; q,\; r \to \bigl((p \prec q) \land r\bigr)
 \end{equation}
 ++++
 
-若允许对 stem:[p \prec q] 使用 Cut，\eqref{eq:pu-ce} 有很短的推导：
+该矢列在 BiInt 中显然有效：在任意满足 stem:[p] 的世界 stem:[w]，要么 stem:[w \Vdash q]，要么 stem:[w \nVdash q] 从而 stem:[w \Vdash p \prec q]；后一种情形下，由 persistence 对一切 stem:[v \ge w] 都有 stem:[v \Vdash p \prec q]，进而 stem:[w \Vdash r \to ((p \prec q) \land r)]。如果允许对 stem:[p \prec q] 使用 Cut，\eqref{eq:pu-ce} 有很短的推导：
 
 ++++
 \begin{prooftree}
@@ -351,11 +353,11 @@ p \;\vdash\; q,\; r \to \bigl((p \prec q) \land r\bigr)
 \end{prooftree}
 ++++
 
-相反，若禁止 Cut，\eqref{eq:pu-ce} 根本无法导出。即便任意使用收缩规则，反向搜索只能得到形如 stem:[p^m \vdash q^n, \bigl(r \to ((p \prec q) \land r)\bigr)^k]（stem:[m, n, k \ge 1]）的矢列：这不是初始公理（stem:[p \neq q]）；弱化丢弃任何一类公式都会变成无效矢列（例如丢弃全部 stem:[q] 后，在单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上失效）；唯一可用的逻辑规则是 stem:[({\to}\textsc{-R})]。但 stem:[({\to}\textsc{-R})] 会一并丢弃整个右侧上下文——包括全部 stem:[q]——只留下前提 stem:[p^m, r \vdash (p \prec q) \land r]，该前提在同一个单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上立即失效。症结很清楚：Cut 先在当前世界把 stem:[p] 拆分为“当前满足 stem:[q]”与“当前满足 stem:[p \prec q]（可持久传递到未来）”两种情形；没有 Cut 时，平面矢列无法在迈向未来世界（应用 stem:[({\to}\textsc{-R})]）的同时记住当前世界尚未消去的旁公式 stem:[q]。
+相反，如果禁止 Cut，\eqref{eq:pu-ce} 根本无法导出。即便任意使用收缩规则，反向搜索只能得到形如 stem:[p^m \vdash q^n, \bigl(r \to ((p \prec q) \land r)\bigr)^k]（stem:[m, n, k \ge 1]）的矢列：这不是初始公理（stem:[p \neq q]）；用弱化规则丢弃任何一类公式，得到的前提都会变成无效矢列（例如丢弃全部 stem:[q] 后，在单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上失效）；唯一可用的逻辑规则是 stem:[({\to}\textsc{-R})]。但 stem:[({\to}\textsc{-R})] 会一并丢弃整个右侧上下文——包括全部 stem:[q]——只留下前提 stem:[p^m, r \vdash (p \prec q) \land r]，该前提在同一个单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上立刻失效。症结很清楚：Cut 先在当前世界把 stem:[p] 拆分为“当前满足 stem:[q]”和“当前满足 stem:[p \prec q]（可持久传递到未来）”两种情形；没有 Cut 时，平面矢列无法在迈向未来世界（应用 stem:[({\to}\textsc{-R})]）的同时记住当前世界尚未消去的旁公式 stem:[q]。
 
-要恢复切割消除，须扩充矢列结构，保存跨世界或伴随移项后的上下文。最具代表性的方案有两条。
+要恢复切消除，需要扩充矢列结构，保存跨世界或伴随移项后的上下文。最具代表性的方案有两条。
 
-第一条是 **display calculus**（stem:[\delta\mathrm{BiInt}]）。基于 Belnap 的 display logic cite:[belnap1982display]，Goré cite:[gore2000dual] 引入随位置改变含义的结构联结词：逗号 stem:[,] 在左侧读作 stem:[\land]、在右侧读作 stem:[\lor]；二元结构联结词 stem:[\gt] 在左侧读作 stem:[\tau_L(X \gt Y) = \tau_L(X) \prec \tau_R(Y)]、在右侧读作 stem:[\tau_R(Y \gt Z) = \tau_L(Y) \to \tau_R(Z)]。两条可逆的 **display postulate** 直接把伴随式 \eqref{eq:bi-ha-imp} 与 \eqref{eq:bi-ha-coimp} 写进结构规则（双横线表示上下互推），配合 stem:[\to] 与 stem:[\prec] 的引入规则：
+第一条是 **display calculus**（stem:[\delta\mathrm{BiInt}]）。基于 Belnap 的 display logic cite:[belnap1982display]，Goré cite:[gore2000dual] 引入随位置改变含义的结构联结词（用 stem:[\tau_L] 和 stem:[\tau_R] 分别表示结构出现在矢列左侧和右侧时的公式翻译）：逗号 stem:[,] 在左侧读作 stem:[\land]、在右侧读作 stem:[\lor]；二元结构联结词 stem:[\gt] 在左侧读作 stem:[\tau_L(X \gt Y) = \tau_L(X) \prec \tau_R(Y)]、在右侧读作 stem:[\tau_R(Y \gt Z) = \tau_L(Y) \to \tau_R(Z)]。两条可逆的 **display postulate** 直接把伴随式 \eqref{eq:bi-ha-imp} 和 \eqref{eq:bi-ha-coimp} 写进结构规则（双横线表示上下互推），配合 stem:[\to] 和 stem:[\prec] 的引入规则：
 
 ++++
 \begin{prooftree}
@@ -385,7 +387,7 @@ p \;\vdash\; q,\; r \to \bigl((p \prec q) \land r\bigr)
 \end{array}
 ++++
 
-借助 stem:[\textsc{rp}_1, \textsc{rp}_2] 与逗号的交换律、结合律，任意子结构都能单独移置到 stem:[\vdash] 的一侧，且系统满足 Belnap 的 C1–C8 条件，从而自动享有语法切割消除。在 stem:[\delta\mathrm{BiInt}] 中，\eqref{eq:pu-ce} 不再需要 Cut——stem:[\textsc{rp}_2] 在进入 stem:[({\to}\textsc{-R})] 之前，把 stem:[q] 暂存进了左侧结构 stem:[p \gt q]（下图中 stem:[\textsc{W-L}] 含隐式交换）：
+借助 stem:[\textsc{rp}_1, \textsc{rp}_2] 以及逗号的交换律和结合律，任意子结构都能单独移置到 stem:[\vdash] 的一侧，且系统满足 Belnap 的 C1–C8 条件，从而自动满足语法切消除。在 stem:[\delta\mathrm{BiInt}] 中，\eqref{eq:pu-ce} 不再需要 Cut——stem:[\textsc{rp}_2] 在进入 stem:[({\to}\textsc{-R})] 之前，把 stem:[q] 暂存进了左侧结构 stem:[p \gt q]（下图中 stem:[\textsc{W-L}] 含隐式交换）：
 
 ++++
 \begin{prooftree}
@@ -411,18 +413,18 @@ p \;\vdash\; q,\; r \to \bigl((p \prec q) \land r\bigr)
 \end{prooftree}
 ++++
 
-第二条是 **nested sequent**。Display postulate 虽然规整，却因为完全可逆而容易在反向搜索中陷入循环。Goré、Postniece 与 Tiu cite:[gore2008cut] 改用 nested sequent（以普通双边矢列为节点的树）构造了演算 stem:[\mathbf{LBiInt}] 及深推理变体 stem:[\mathbf{DBiInt}]：上述推导在树状矢列中把 stem:[\bigl(r \vdash (p \prec q) \land r\bigr)] 嵌作当前节点的子节点，让 stem:[q] 留在父节点中而不致丢失，既保持纯语法切割消除，又免去可逆移项，便于构造可终止的证明搜索。除此之外，Pinto 与 Uustalu cite:[pinto2018proof] 构造了直接编码 Kripke 可达关系的 labelled sequent 演算，并建立了平面、嵌套与标号演算之间的翻译；Kowalski 与 Ono cite:[kowalski2017analytic] 则表明 LHB 只需保留限制在子公式集合内的 analytic cut 即可完备。至于计算解释，Crolard cite:[crolard2001subtractive,crolard2004formulae] 在带依赖限制的 stem:[\lambda\mu]-演算中给出 subtractive logic 的 Curry–Howard 对应：stem:[A \prec B] 的项是由一个 stem:[A] 类型的值与一个期待 stem:[B] 的局部 continuation 组成的 coroutine。
+第二条是 **nested sequent**。Display postulate 虽然规整，却因为完全可逆而容易在反向搜索中陷入循环。Goré、Postniece 和 Tiu cite:[gore2008cut] 改用 nested sequent（以普通双边矢列为节点的树），先构造了浅层演算 stem:[\mathbf{LBiInt}]，再进一步发展出深推理变体 stem:[\mathbf{DBiInt}]：在树状矢列中，上述推导把 stem:[\bigl(r \vdash (p \prec q) \land r\bigr)] 嵌入为当前节点的子节点，让 stem:[q] 留在父节点中不会丢失。其中 stem:[\mathbf{LBiInt}] 仍保留类 display 的可逆结构移项以完成纯语法切消除，而 stem:[\mathbf{DBiInt}] 借助深推理消除了这些可逆移项，便于构造可终止的证明搜索。除此之外，Pinto 和 Uustalu cite:[pinto2018proof] 构造了直接编码 Kripke 可达关系的 labelled sequent 演算，并建立了平面、嵌套和标号演算之间的翻译；Kowalski 和 Ono cite:[kowalski2017analytic] 则表明 LHB 只需保留限制在子公式集合内的 analytic cut 就能保持完备。至于计算解释，Crolard cite:[crolard2001subtractive,crolard2004formulae] 在带依赖限制的 stem:[\lambda\mu]-演算中给出 subtractive logic 的 Curry–Howard 对应：stem:[A \prec B] 的项是由一个 stem:[A] 类型的值和一个接收 stem:[B] 的局部 continuation 组成的 coroutine。
 
 == Nelson 逻辑：Constructible Falsity 与 Strong Negation
 
-BiInt 的证明论必须突破普通矢列结构，根源在于 BiInt 在单一 forcing 关系下把 stem:[\prec] 解释为向后回溯的模态词。另一条路线不把证伪视作“尚未证实”，而是直接追问：在构造主义下，何谓对一个命题的反驳。
+BiInt 的证明论必须突破普通矢列结构，根源在于它在单一 forcing 关系下把 stem:[\prec] 解释为向后回溯的模态词。另一条路线不把证伪视作“尚未证实”，而是直接追问：在构造主义下，什么才算对一个命题的反驳？
 
 === 间接归谬与双重 Realizability
 
 在 Int 中，没有独立的“假”概念，否定 stem:[\neg A \triangleq A \to \bot] 只是“假设 stem:[A] 成立会导出矛盾”。Nelson 在 1949 年指出 cite:[nelson1949constructible]，从可计算性与 Kleene realizability cite:[kleene1945interpretation] 来看，反驳命题有两种方式。以全称命题 stem:[\forall x.\, Q(x)] 为例：
 
-* **间接归谬（stem:[\neg\forall x.\, Q(x)]）**：证明“若一切 stem:[x] 均满足 stem:[Q(x)]，则引发矛盾”。这一过程未必指明究竟哪个 stem:[x] 违反 stem:[Q]——在一阶 Int 中，stem:[\neg\forall x.\, Q(x) \to \exists x.\, \neg Q(x)] 不可证（甚至在命题 Int 中，De Morgan 律 stem:[\neg(A \land B) \to (\neg A \lor \neg B)] 也不可证）。
-* **Nelson 式 constructible falsity（stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)]）**：须直接给出反例 witness：找出具体自然数 stem:[n]，并附上 stem:[Q(\bar{n})] 为假的构造性证据，从而使 stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)] 与 stem:[\exists x.\, \sim_{\mathsf{N}} Q(x)] 等价。
+* **间接归谬（stem:[\neg\forall x.\, Q(x)]）**：证明“如果一切 stem:[x] 都满足 stem:[Q(x)]，就会引发矛盾”。这一过程未必指明究竟哪个 stem:[x] 违反 stem:[Q]——在一阶 Int 中，stem:[\neg\forall x.\, Q(x) \to \exists x.\, \neg Q(x)] 不可证（甚至在命题 Int 中，De Morgan 律 stem:[\neg(A \land B) \to (\neg A \lor \neg B)] 也不可证）。
+* **Nelson 式 constructible falsity（stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)]）**：需要直接给出具体反例，找出某个自然数 stem:[n] 并附上 stem:[Q(\bar{n})] 为假的构造性证据，从而使 stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)] 与 stem:[\exists x.\, \sim_{\mathsf{N}} Q(x)] 等价。
 
 为在 Kleene realizability 中刻画这类直接反驳，Nelson 在一阶算术上并行定义两套 realizability 关系：记 stem:[e \Vdash^{ + } A] 表示自然数程序 stem:[e] 是 stem:[A] 的真值 realizer，stem:[e \Vdash^- A] 表示 stem:[e] 是 stem:[A] 的假值 realizer（与后文 Kripke 世界上的 stem:[\Vdash^\pm] 写法呼应）。记 stem:[\langle e_1, e_2 \rangle] 为原始递归配对函数，stem:[\{e\}(n){\downarrow}] 表示第 stem:[e] 个部分递归函数在输入 stem:[n] 上停机：
 
@@ -445,20 +447,20 @@ e &\Vdash^- \sim_{\mathsf{N}} A \iff e \Vdash^+ A \label{eq:nelson-real-neg}
 \end{align}
 ++++
 
-（原子句 stem:[t_1 = t_2] 在约定下可取任意固定编号，例如 stem:[e = 0]。）对照 \eqref{eq:nelson-real-imp} 与 \eqref{eq:nelson-real-neg}：stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)] 与 stem:[\exists x.\, \sim_{\mathsf{N}} Q(x)] 的 realizer 完全相同，都是反例对 stem:[\langle n, b \rangle]；stem:[\sim_{\mathsf{N}}(A \land B)] 与 stem:[\sim_{\mathsf{N}} A \lor \sim_{\mathsf{N}} B] 的 realizer 完全相同，都是带标记的支命题反例 stem:[\langle 0, e_1 \rangle] 或 stem:[\langle 1, e_2 \rangle]；直接反驳 stem:[A \to B] 不需要构造函数，只需提交一个前件证实与后件证伪的有序对 stem:[\langle a, b \rangle]。因此 De Morgan 律与量词对偶无需排中律即可成立。
+这里原子句 stem:[t_1 = t_2] 按约定可取任意固定编号（例如 stem:[e = 0]）。对照上述条款（特别见 \eqref{eq:nelson-real-imp} 与 \eqref{eq:nelson-real-neg}）：stem:[\sim_{\mathsf{N}}\forall x.\, Q(x)] 和 stem:[\exists x.\, \sim_{\mathsf{N}} Q(x)] 的 realizer 完全相同，都是反例对 stem:[\langle n, b \rangle]；stem:[\sim_{\mathsf{N}}(A \land B)] 和 stem:[\sim_{\mathsf{N}} A \lor \sim_{\mathsf{N}} B] 的 realizer 完全相同，都是带标记的支命题反例 stem:[\langle 0, e_1 \rangle] 或 stem:[\langle 1, e_2 \rangle]；直接反驳 stem:[A \to B] 不需要构造函数，只需提交一个前件证实和后件证伪的有序对 stem:[\langle a, b \rangle]。因此 De Morgan 律和量词对偶无需排中律就能成立。
 
-在算术中，stem:[t_1 = t_2] 与 stem:[t_1 \neq t_2] 互斥，归纳可知不存在程序同时满足 stem:[e_1 \Vdash^{ + } A] 与 stem:[e_2 \Vdash^- A]；这一性质对应 **N3**。1984 年，Almukdad 与 Nelson 为刻画 inexact predicate（允许同时存在正负证据的谓词），去掉原子命题的互斥约束，得到 paraconsistent 的 **N4** cite:[almukdad1984constructible]。
+在算术中，stem:[t_1 = t_2] 和 stem:[t_1 \neq t_2] 互斥，归纳可知不存在程序对 stem:[e_1, e_2] 同时满足 stem:[e_1 \Vdash^{ + } A] 与 stem:[e_2 \Vdash^- A]；这一性质对应 **N3**。1984 年，Almukdad 和 Nelson 为了刻画 inexact predicate（允许同时存在正负证据的谓词），去掉原子命题的互斥约束，得到 paraconsistent 的 **N4** cite:[almukdad1984constructible]。
 
 === N4 与 N3 的语法、证明系统与 Kripke 语义
 
-回到命题逻辑，N4 与 N3 共享不含 stem:[\prec] 的语言：
+回到命题逻辑，N4 和 N3 共享不含 stem:[\prec] 的语言：
 
 [stem]
 ++++
 A, B ::= p \mid A \land B \mid A \lor B \mid A \to B \mid \sim_{\mathsf{N}} A
 ++++
 
-在 Hilbert 系统中，N4 由 positive intuitionistic logic（stem:[\mathrm{Int}^{ + }]）关于 stem:[\land, \lor, \to] 的八条公理、stem:[\textsc{MP}]，以及四条对应 \eqref{eq:nelson-real-imp}–\eqref{eq:nelson-real-neg} 的 strong negation 公理构成 cite:[almukdad1984constructible,odintsov2008constructive]：
+在 Hilbert 系统中，N4 由 positive intuitionistic logic（stem:[\mathrm{Int}^{ + }]）关于 stem:[\land, \lor, \to] 的八条公理、stem:[\textsc{MP}]，以及四条对应上述 realizability 条款（特别是 \eqref{eq:nelson-real-imp} 与 \eqref{eq:nelson-real-neg}）的 strong negation 公理构成 cite:[almukdad1984constructible,odintsov2008constructive]：
 
 ++++
 \begin{align}
@@ -469,12 +471,12 @@ A, B ::= p \mid A \land B \mid A \lor B \mid A \to B \mid \sim_{\mathsf{N}} A
 \end{align}
 ++++
 
-在此基础上补充不同成分，即得另外两个常见系统：
+在此基础上补充不同成分，就得到另外两个常见系统：
 
-* **带底元扩张**（stem:[\mathrm{N4}^\bot]）：加入常量 stem:[\bot] 及公理 stem:[\bot \to A] 与 stem:[\sim_{\mathsf{N}} \bot]，并令 stem:[\top \triangleq \sim_{\mathsf{N}} \bot]、stem:[\neg A \triangleq A \to \bot]；因为 stem:[\mathrm{N4}^\bot] 仍不排斥 stem:[A] 与 stem:[\sim_{\mathsf{N}} A] 共存，stem:[\sim_{\mathsf{N}}] 仍是 paraconsistent 的，stem:[\neg] 则是满足 explosion 的直觉主义否定。
-* **N3**：在 N4 中加入 explosion 公理 stem:[(A \land \sim_{\mathsf{N}} A) \to B]（等价于 stem:[A \to (\sim_{\mathsf{N}} A \to B)]）。此时无需额外引入常量，stem:[\bot] 可直接定义为 stem:[p \land \sim_{\mathsf{N}} p]，直觉主义否定 stem:[\neg A] 可直接定义为 stem:[A \to \sim_{\mathsf{N}} A]。
+* **带底元扩张**（stem:[\mathrm{N4}^\bot]）：加入常量 stem:[\bot] 及公理 stem:[\bot \to A] 和 stem:[\sim_{\mathsf{N}} \bot]，并令 stem:[\top \triangleq \sim_{\mathsf{N}} \bot]、stem:[\neg A \triangleq A \to \bot]；因为 stem:[\mathrm{N4}^\bot] 仍不排斥 stem:[A] 和 stem:[\sim_{\mathsf{N}} A] 共存，stem:[\sim_{\mathsf{N}}] 仍是 paraconsistent 的，stem:[\neg] 则是满足 explosion 的直觉主义否定。
+* **N3**：在 N4 中加入 explosion 公理 stem:[(A \land \sim_{\mathsf{N}} A) \to B]（等价于 stem:[A \to (\sim_{\mathsf{N}} A \to B)]）。此时无需额外引入常量，取固定原子 stem:[p] 即可定义 stem:[\top \triangleq p \to p] 与 stem:[\bot \triangleq \sim_{\mathsf{N}}(p \to p)]（注意不能用 stem:[p \land \sim_{\mathsf{N}} p] 定义 stem:[\bot]，因为它在 gap 状态下不满足 stem:[\sim_{\mathsf{N}} \bot]，而 stem:[\sim_{\mathsf{N}}(p \to p)] 由 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 与 explosion 既满足 stem:[\bot \to A] 又满足 stem:[\sim_{\mathsf{N}} \bot]），直觉主义否定仍可直接定义为 stem:[\neg A \triangleq A \to \sim_{\mathsf{N}} A]。
 
-注意 N4 在不含 stem:[\bot] 时无法定义任何永假式，下一节的代数模型会给出直接证明。在矢列演算上，N4 可用单结论演算 **GN4** 刻画 cite:[kamide2015proof]：保留 stem:[\mathrm{Int}^{ + }] 的 G3i 规则，并为 stem:[\sim_{\mathsf{N}}] 与各联结词的复合形式补充直接对应 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 的规则，例如：
+注意 N4 在不含 stem:[\bot] 时无法定义任何永假式，下一节可以通过代数模型直接证明这一点。在矢列演算上，N4 可以用单结论演算 **GN4** 刻画 cite:[kamide2015proof]：保留 stem:[\mathrm{Int}^{ + }] 的 G3ip 规则，并为 stem:[\sim_{\mathsf{N}}] 和各联结词的复合形式补充直接对应 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 的规则，例如：
 
 [stem]
 ++++
@@ -486,9 +488,9 @@ A, B ::= p \mid A \land B \mid A \lor B \mid A \to B \mid \sim_{\mathsf{N}} A
 \end{array}
 ++++
 
-GN4 享有切割消除与可判定性；若再加入初始矢列 stem:[\overline{\Gamma, A, \sim_{\mathsf{N}} A \vdash C}]，即得 N3 的 cut-free 演算 GN3。无论在 Hilbert 系统还是 GN4 中，证伪都编码在公式内部的 stem:[\sim_{\mathsf{N}}] 里，推演判断仍是单边的 stem:[\Gamma \vdash C]。
+GN4 满足切消除和可判定性；如果再加入原子碰撞初始矢列 stem:[\overline{\Gamma, p, \sim_{\mathsf{N}} p \vdash C}]（一般公式 stem:[A] 的对应形式可由结构归纳导出），就得到 N3 的 cut-free 演算 GN3。无论在 Hilbert 系统还是 GN4 中，证伪都编码在公式内部的 stem:[\sim_{\mathsf{N}}] 里，推演判断仍是单边的 stem:[\Gamma \vdash C]。
 
-语义上，N4 与 N3 的 Kripke 模型 cite:[thomason1969semantical,gurevich1977intuitionistic,almukdad1984constructible] 是四元组 stem:[\mathcal{M} = (W, \le, v^{ + }, v^-)]：stem:[(W, \le)] 为预序集，正赋值 stem:[v^{ + }] 与负赋值 stem:[v^- : W \to \mathcal{P}(\mathrm{Prop})] 均满足向上 persistence（若 stem:[w \le w']，则 stem:[v^{ + }(w) \subseteq v^{ + }(w')] 且 stem:[v^-(w) \subseteq v^-(w')]）。N4 对 stem:[v^{ + }(w)] 与 stem:[v^-(w)] 不加任何约束，同一状态 stem:[w] 下 stem:[p] 既可以既不证实也不证伪（**truth-value gap**：stem:[p \notin v^{ + }(w) \cup v^-(w)]），也可以同时证实并证伪（**truth-value glut**：stem:[p \in v^{ + }(w) \cap v^-(w)]）；N3 则额外要求**一致性条件** stem:[v^{ + }(w) \cap v^-(w) = \emptyset]，排除 glut。复合公式的 support of truth（stem:[\Vdash^{ + }]）与 support of falsity（stem:[\Vdash^-]）定义如下：
+语义上，N4 和 N3 的 Kripke 模型 cite:[thomason1969semantical,gurevich1977intuitionistic,almukdad1984constructible] 是四元组 stem:[\mathcal{M} = (W, \le, v^{ + }, v^-)]：stem:[(W, \le)] 为预序集，正赋值 stem:[v^{ + }] 和负赋值 stem:[v^- : W \to \mathcal{P}(\mathrm{Prop})] 都满足 persistence（如果 stem:[w \le w']，则 stem:[v^{ + }(w) \subseteq v^{ + }(w')] 且 stem:[v^-(w) \subseteq v^-(w')]）。N4 对 stem:[v^{ + }(w)] 和 stem:[v^-(w)] 不加任何约束，同一状态 stem:[w] 下 stem:[p] 可能既未被证实也未被证伪（**truth-value gap**：stem:[p \notin v^{ + }(w) \cup v^-(w)]），也可能同时被证实和证伪（**truth-value glut**：stem:[p \in v^{ + }(w) \cap v^-(w)]）；N3 则额外要求一致性条件 stem:[v^{ + }(w) \cap v^-(w) = \emptyset]，排除 glut。复合公式的证实关系 stem:[\Vdash^{ + }] 和证伪关系 stem:[\Vdash^-] 定义如下：
 
 ++++
 \begin{align}
@@ -505,23 +507,23 @@ w &\Vdash^- \sim_{\mathsf{N}} A \iff w \Vdash^+ A \label{eq:nelson-kripke-neg}
 \end{align}
 ++++
 
-（对 stem:[\mathrm{N4}^\bot]，补充 stem:[w \nVdash^{ + } \bot] 与 stem:[w \Vdash^- \bot]。在 N3 中，由 stem:[v^{ + }(w) \cap v^-(w) = \emptyset] 归纳可得任何公式都不可能在同一点同时满足 stem:[\Vdash^{ + }] 与 stem:[\Vdash^-]，于是 stem:[w \Vdash^{ + } A \to \sim_{\mathsf{N}} A \iff \forall w' \ge w.\, (w' \Vdash^{ + } A \implies w' \Vdash^- A) \iff \forall w' \ge w.\, w' \nVdash^{ + } A]，这正是 stem:[A \to \sim_{\mathsf{N}} A] 定义出直觉主义否定的语义依据。）后承关系由证实关系定义：stem:[\Gamma \vDash A \iff \forall \mathcal{M}, w.\, (w \Vdash^{ + } \Gamma \implies w \Vdash^{ + } A)]。
+对 stem:[\mathrm{N4}^\bot]，另补充 stem:[w \nVdash^{ + } \bot] 与 stem:[w \Vdash^- \bot]。在 N3 中，由 stem:[v^{ + }(w) \cap v^-(w) = \emptyset] 归纳可知，任何公式都不可能在同一点同时被证实和证伪，于是 stem:[w \Vdash^{ + } A \to \sim_{\mathsf{N}} A \iff \forall w' \ge w.\, (w' \Vdash^{ + } A \implies w' \Vdash^- A) \iff \forall w' \ge w.\, w' \nVdash^{ + } A]，这正是 stem:[A \to \sim_{\mathsf{N}} A] 定义出直觉主义否定的语义依据。后承关系则由证实关系定义：stem:[\Gamma \vDash A \iff \forall \mathcal{M}, w.\, (w \Vdash^{ + } \Gamma \implies w \Vdash^{ + } A)]。
 
-按 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 对公式做双重翻译——令每个原子 stem:[p] 拆为 stem:[p^{ + }, p^-]，将 stem:[t^{ + }(\sim_{\mathsf{N}} A) = t^-(A)]、stem:[t^-(\sim_{\mathsf{N}} A) = t^{ + }(A)]，其余联结词按 \eqref{eq:nelson-kripke-imp}–\eqref{eq:nelson-kripke-neg} 展开——可用 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 归纳证得每个公式 stem:[A] 都与不含嵌套否定的范式 stem:[t^{ + }(A)] 在 stem:[\leftrightarrow] 下可证等价 cite:[gurevich1977intuitionistic,odintsov2008constructive]。由此 N4 忠实嵌入 stem:[\mathrm{Int}^{ + }]（stem:[\Gamma \vdash_{\mathrm{N4}} A \iff t^{ + }[\Gamma\] \vdash_{\mathrm{Int}^{ + }} t^{ + }(A)]），stem:[\mathrm{N4}^\bot] 忠实嵌入 Int，N3 忠实嵌入附加了公理 stem:[\{p^{ + } \land p^- \to \bot \mid p \in \mathrm{Prop}\}] 的 Int。
+按 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 可以构造从 N4 到 stem:[\mathrm{Int}^{ + }] 的双重翻译：把每个原子 stem:[p] 拆为一对新原子 stem:[p^{ + }, p^-]，令 stem:[t^{ + }(p) = p^{ + }]、stem:[t^-(p) = p^-]、stem:[t^{ + }(\sim_{\mathsf{N}} A) = t^-(A)]、stem:[t^-(\sim_{\mathsf{N}} A) = t^{ + }(A)]，其余联结词按上述 Kripke 条款（特别见 \eqref{eq:nelson-kripke-imp}–\eqref{eq:nelson-kripke-neg}）展开。正向方面，\eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 在 stem:[t^{ + }] 下全部化为 stem:[\mathrm{Int}^{ + }] 中的恒等式 stem:[X \leftrightarrow X]，因此 stem:[\Gamma \vdash_{\mathrm{N4}} A] 直接推出 stem:[t^{ + }[\Gamma\] \vdash_{\mathrm{Int}^{ + }} t^{ + }(A)]；反向方面，通过代换 stem:[\sigma(p^{ + }) = p]、stem:[\sigma(p^-) = \sim_{\mathsf{N}} p] 把译后公式映回 N4，对 stem:[A] 与 stem:[\sim_{\mathsf{N}} A] 同步做结构归纳（需要同步归纳，因为下文将看到 stem:[\leftrightarrow] 对 stem:[\sim_{\mathsf{N}}] 不满足替换律），由 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 可证 stem:[\vdash_{\mathrm{N4}} A \leftrightarrow \sigma(t^{ + }(A))] 与 stem:[\vdash_{\mathrm{N4}} \sim_{\mathsf{N}} A \leftrightarrow \sigma(t^-(A))]，从而还原 stem:[\Gamma \vdash_{\mathrm{N4}} A] cite:[gurevich1977intuitionistic,odintsov2008constructive]。由此 N4 忠实嵌入 stem:[\mathrm{Int}^{ + }]（stem:[\Gamma \vdash_{\mathrm{N4}} A \iff t^{ + }[\Gamma\] \vdash_{\mathrm{Int}^{ + }} t^{ + }(A)]），stem:[\mathrm{N4}^\bot] 忠实嵌入 Int，N3 忠实嵌入附加了公理 stem:[\{p^{ + } \land p^- \to \bot \mid p \in \mathrm{Prop}\}] 的 Int。
 
-对照 Int 与 BiInt，Nelson 逻辑的三条核心性质由此立得：
+对照 Int 和 BiInt，Nelson 逻辑的三条核心性质可以直接得出：
 
-* **完备的 De Morgan 律与双重否定消去**：\eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 使 stem:[\sim_{\mathsf{N}}] 的四条 De Morgan 律与 stem:[\sim_{\mathsf{N}}\sim_{\mathsf{N}} A \leftrightarrow A] 无需排中律即可全部成立。相比之下，Int 只成立 stem:[\neg(A \lor B) \leftrightarrow (\neg A \land \neg B)]；BiInt 对偶地只成立 stem:[\sim(A \land B) \leftrightarrow (\sim A \lor \sim B)]，而 stem:[(\sim A \land \sim B) \to \sim(A \lor B)] 失效（在 V 形框架 stem:[w_0 < w_2, w_1 < w_2] 取 stem:[V(p) = \{w_0, w_2\}, V(q) = \{w_1, w_2\}]，则 stem:[p \lor q] 处处为真故 stem:[\llbracket \sim(p \lor q) \rrbracket = \emptyset]，但 stem:[\llbracket \sim p \land \sim q \rrbracket = \{w_2\}]）。
-* **Disjunction property 与 constructible refutation**：N4、stem:[\mathrm{N4}^\bot] 与 N3 均满足 disjunction property（对 N3，因为附加公理 stem:[p^{ + } \land p^- \to \bot] 均为 Harrop 公式，不含严格正出现的 stem:[\lor]）。结合 \eqref{eq:n4-ax1} 的第二式，三者同时满足 **constructible refutation**（可构造反驳）：若 stem:[\vdash \sim_{\mathsf{N}}(A \land B)]，则 stem:[\vdash \sim_{\mathsf{N}} A \lor \sim_{\mathsf{N}} B]，进而 stem:[\vdash \sim_{\mathsf{N}} A] 或 stem:[\vdash \sim_{\mathsf{N}} B]（一阶情形下还包括由 stem:[\vdash \sim_{\mathsf{N}}\forall x.\, Q(x)] 推出某个闭项 stem:[t] 使 stem:[\vdash \sim_{\mathsf{N}} Q(t)]）。即便在 N3 中，stem:[\vdash_{\mathrm{N3}} \neg(p \land \sim_{\mathsf{N}} p)] 成立，stem:[\vdash_{\mathrm{N3}} \sim_{\mathsf{N}}(p \land \sim_{\mathsf{N}} p)] 却不成立（否则须推出 stem:[\vdash_{\mathrm{N3}} p] 或 stem:[\vdash_{\mathrm{N3}} \sim_{\mathsf{N}} p]）。相反，Int 中的 stem:[\neg] 不满足 constructible refutation（stem:[\vdash_{\mathrm{Int}} \neg(p \land \neg p)]，但 stem:[\nvdash_{\mathrm{Int}} \neg p] 且 stem:[\nvdash_{\mathrm{Int}} \neg\neg p]）；BiInt 虽满足 stem:[\sim(A \land B) \leftrightarrow (\sim A \lor \sim B)]，却因缺少 disjunction property 同样不满足：stem:[\vdash_{\mathrm{BiInt}} \sim(p \land \neg p)] 恒成立，但 stem:[\nvdash_{\mathrm{BiInt}} \sim p] 且 stem:[\nvdash_{\mathrm{BiInt}} \sim\neg p]。
-* **stem:[\leftrightarrow] 替换律失效**：在 N4 中，stem:[\vdash_{\mathrm{N4}} (p \to p) \leftrightarrow (q \to q)]（两侧的 stem:[t^{ + }] 均为定理），但 stem:[\nvdash_{\mathrm{N4}} \sim_{\mathsf{N}}(p \to p) \leftrightarrow \sim_{\mathsf{N}}(q \to q)]（在单世界模型取 stem:[p \in v^{ + }(w) \cap v^-(w)]、stem:[q \notin v^{ + }(w)]，则 stem:[w \Vdash^{ + } \sim_{\mathsf{N}}(p \to p)] 而 stem:[w \nVdash^{ + } \sim_{\mathsf{N}}(q \to q)]）。在 N3 中同样如此（例如 stem:[\vdash_{\mathrm{N3}} \neg p \leftrightarrow \neg\neg\neg p]，但 stem:[\sim_{\mathsf{N}}\neg\neg\neg p \leftrightarrow \neg\neg p] 不能推出 stem:[\sim_{\mathsf{N}}\neg p \leftrightarrow p]）。欲获得全语言同余关系，必须采用**强等价** stem:[(A \leftrightarrow B) \land (\sim_{\mathsf{N}} A \leftrightarrow \sim_{\mathsf{N}} B)]。
+* **完备的 De Morgan 律与双重否定消去**：\eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 使 stem:[\sim_{\mathsf{N}}] 的四条 De Morgan 律和 stem:[\sim_{\mathsf{N}}\sim_{\mathsf{N}} A \leftrightarrow A] 无需排中律即可全部成立。相比之下，Int 只成立 stem:[\neg(A \lor B) \leftrightarrow (\neg A \land \neg B)]；BiInt 对偶地只成立 stem:[\sim(A \land B) \leftrightarrow (\sim A \lor \sim B)]，而 stem:[(\sim A \land \sim B) \to \sim(A \lor B)] 失效（在 V 形框架 stem:[w_0 < w_2, w_1 < w_2] 上取 stem:[V(p) = \{w_0, w_2\}, V(q) = \{w_1, w_2\}]，则 stem:[p \lor q] 处处为真所以 stem:[\llbracket \sim(p \lor q) \rrbracket = \emptyset]，但 stem:[\llbracket \sim p \land \sim q \rrbracket = \{w_2\}]）。
+* **Disjunction property 与 constructible refutation**：N4、stem:[\mathrm{N4}^\bot] 和 N3 都满足 disjunction property（对 N3 而言，附加公理 stem:[p^{ + } \land p^- \to \bot] 都是 Harrop 公式，不含严格正出现的 stem:[\lor]）。结合 \eqref{eq:n4-ax1} 的第二式，三者同时满足 constructible refutation（可构造反驳）：如果 stem:[\vdash \sim_{\mathsf{N}}(A \land B)]，那么 stem:[\vdash \sim_{\mathsf{N}} A \lor \sim_{\mathsf{N}} B]，进而 stem:[\vdash \sim_{\mathsf{N}} A] 或 stem:[\vdash \sim_{\mathsf{N}} B]（一阶情形下还包括由 stem:[\vdash \sim_{\mathsf{N}}\forall x.\, Q(x)] 推出某个闭项 stem:[t] 使 stem:[\vdash \sim_{\mathsf{N}} Q(t)]）。即便在 N3 中，stem:[\vdash_{\mathrm{N3}} \neg(p \land \sim_{\mathsf{N}} p)] 成立，stem:[\vdash_{\mathrm{N3}} \sim_{\mathsf{N}}(p \land \sim_{\mathsf{N}} p)] 却不成立（否则会推出 stem:[\vdash_{\mathrm{N3}} p] 或 stem:[\vdash_{\mathrm{N3}} \sim_{\mathsf{N}} p]）。相反，Int 中的 stem:[\neg] 不满足 constructible refutation（stem:[\vdash_{\mathrm{Int}} \neg(p \land \neg p)]，但 stem:[\nvdash_{\mathrm{Int}} \neg p] 且 stem:[\nvdash_{\mathrm{Int}} \neg\neg p]）；BiInt 虽然满足 stem:[\sim(A \land B) \leftrightarrow (\sim A \lor \sim B)]，却因缺少 disjunction property 同样不满足：stem:[\vdash_{\mathrm{BiInt}} \sim(p \land \neg p)] 成立，但 stem:[\nvdash_{\mathrm{BiInt}} \sim p] 且 stem:[\nvdash_{\mathrm{BiInt}} \sim\neg p]。
+* **stem:[\leftrightarrow] 替换律失效**：在 N4 中，stem:[\vdash_{\mathrm{N4}} (p \to p) \leftrightarrow (q \to q)]（两侧的 stem:[t^{ + }] 都是定理），但 stem:[\nvdash_{\mathrm{N4}} \sim_{\mathsf{N}}(p \to p) \leftrightarrow \sim_{\mathsf{N}}(q \to q)]（在单世界模型取 stem:[p \in v^{ + }(w) \cap v^-(w)]、stem:[q \notin v^{ + }(w)]，则 stem:[w \Vdash^{ + } \sim_{\mathsf{N}}(p \to p)] 而 stem:[w \nVdash^{ + } \sim_{\mathsf{N}}(q \to q)]）。在 N3 中同样如此：例如 stem:[\vdash_{\mathrm{N3}} \neg p \leftrightarrow \neg\neg\neg p]，但 stem:[\nvdash_{\mathrm{N3}} \sim_{\mathsf{N}}\neg p \leftrightarrow \sim_{\mathsf{N}}\neg\neg\neg p]——因为由 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 对任意 stem:[A] 都有 stem:[\vdash_{\mathrm{N3}} \sim_{\mathsf{N}}\neg A \leftrightarrow A]，从而 stem:[\sim_{\mathsf{N}}\neg p \leftrightarrow \sim_{\mathsf{N}}\neg\neg\neg p] 等价于在 N3 中不成立的双重否定消去 stem:[p \leftrightarrow \neg\neg p]。要获得全语言同余关系，必须采用**强等价** stem:[(A \leftrightarrow B) \land (\sim_{\mathsf{N}} A \leftrightarrow \sim_{\mathsf{N}} B)]。
 
-在术语上须分清一个常见混淆：如今文献更常把 Nelson 式的 constructible falsity 直接称作 strong negation，以区别于上述一般性的元逻辑性质 constructible refutation。尽管 Nelson 引入 stem:[\sim_{\mathsf{N}}] 的动机与 constructible refutation 一致，但这一性质本身并不能唯一确定 Nelson 的联结词，其他否定同样可以满足 constructible refutation。例如后文 2Int 中的 co-negation stem:[\sim] 满足 constructible refutation，却违背双重否定消去 stem:[\sim\sim A \leftrightarrow A]；N3 与 N4 各自的 stem:[\sim_{\mathsf{N}}] 也都满足该性质，却在 explosion 上不同；Wansing 的 connexive logic stem:[\mathrm{C}] 将 \eqref{eq:n4-ax2} 中蕴含的否定改为 stem:[\sim_{\mathsf{C}}(A \to B) \leftrightarrow (A \to \sim_{\mathsf{C}} B)]，同样满足 constructible refutation cite:[kamide2015proof]。
+在术语上需要分清一个常见混淆：如今文献更常把 Nelson 式的 constructible falsity 直接称作 strong negation，以区别于上述一般性的元逻辑性质 constructible refutation。尽管 Nelson 引入 stem:[\sim_{\mathsf{N}}] 的动机与 constructible refutation 一致，但这一性质本身并不能唯一确定 Nelson 的联结词，其他否定同样可以满足 constructible refutation。例如后文 2Int 中的 co-negation stem:[\sim] 满足 constructible refutation，却违背双重否定消去 stem:[\sim\sim A \leftrightarrow A]；N3 和 N4 各自的 stem:[\sim_{\mathsf{N}}] 也都满足该性质，却在 explosion 上不同；Wansing 的 connexive logic stem:[\mathrm{C}] 将 \eqref{eq:n4-ax2} 中蕴含的否定改为 stem:[\sim_{\mathsf{C}}(A \to B) \leftrightarrow (A \to \sim_{\mathsf{C}} B)]，同样满足 constructible refutation cite:[kamide2015proof]。
 
-=== Twist-Structure 代数：N4-Lattice 与 Nelson 代数
+=== Twist-Structure 代数：N4-Lattice 与 Nelson Algebra
 
-Nelson 逻辑的代数模型最初由 Rasiowa 以 N-lattice（即 **Nelson algebra**）公理化 cite:[rasiowa1958nlattices]，随后 Vakarelov cite:[vakarelov1977notes]、Sendlewski cite:[sendlewski1990nelson] 与 Odintsov cite:[odintsov2008constructive] 用 **twist-structure** 刻画了与海廷代数的对应关系。
+Nelson 逻辑的代数模型最初由 Rasiowa 以 N-lattice（即 **Nelson algebra**）公理化 cite:[rasiowa1958nlattices]，随后 Vakarelov cite:[vakarelov1977notes]、Sendlewski cite:[sendlewski1990nelson] 和 Odintsov cite:[odintsov2008constructive] 用 **twist-structure** 刻画了与海廷代数的对应关系。
 
-设 stem:[H = (H, \land, \lor, \to, 1)] 为 implicative lattice（即带蕴含右伴随的分配格，可无底元 stem:[0]；对 stem:[\mathrm{N4}^\bot] 与 N3，取有界海廷代数）。在笛卡尔积 stem:[H \times H] 上定义**全 twist-structure** stem:[\mathrm{Tw}(H)]，有序对 stem:[(a_1, a_2)] 分别记录证实分量与证伪分量（对 stem:[\mathrm{N4}^\bot] 另取 stem:[\bot = (0, 1)]、stem:[\top = (1, 0)]），指派真值集取 stem:[D^{ + } = \{1\} \times H]：
+设 stem:[H = (H, \land, \lor, \to, 1)] 为 implicative lattice（即带蕴含右伴随的分配格，可无底元 stem:[0]；对 stem:[\mathrm{N4}^\bot] 和 N3，取有界海廷代数）。在笛卡尔积 stem:[H \times H] 上定义**全 twist-structure** stem:[\mathrm{Tw}(H)]，有序对 stem:[(a_1, a_2)] 分别记录证实分量和证伪分量（对 stem:[\mathrm{N4}^\bot] 另取 stem:[\bot = (0, 1)]、stem:[\top = (1, 0)]），指派真值集取 stem:[D^{ + } = \{1\} \times H]：
 
 ++++
 \begin{align}
@@ -532,12 +534,12 @@ Nelson 逻辑的代数模型最初由 Rasiowa 以 N-lattice（即 **Nelson algeb
 \end{align}
 ++++
 
-（从 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 立即可见为何不含 stem:[\bot] 的 N4 无法定义永假式：单点集 stem:[\{(1, 1)\}] 对 stem:[\land, \lor, \to, \sim_{\mathsf{N}}] 全部封闭，若把所有原子命题都赋值为 stem:[(1, 1)]，任何公式的值都落在 stem:[D^{ + }] 内。）在 stem:[\mathrm{Tw}(H)] 上并存两条自然偏序：
+容易验证 N4 的全部公理在 stem:[\mathrm{Tw}(H)] 上的赋值都落入 stem:[D^{ + }]，且 stem:[\textsc{MP}] 保持 stem:[D^{ + }]。由此从 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 可以直接看出不含 stem:[\bot] 的 N4 为何无法定义永假式：单点集 stem:[\{(1, 1)\}] 对 stem:[\land, \lor, \to, \sim_{\mathsf{N}}] 全部封闭，如果把所有原子命题都赋值为 stem:[(1, 1)]，任何公式的值都落在 stem:[D^{ + }] 内。在 stem:[\mathrm{Tw}(H)] 上并存两条自然偏序：
 
-* **真值序**：stem:[(a_1, a_2) \le_t (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } b_2 \le a_2]，\eqref{eq:tw-lat} 中的 stem:[\land] 与 stem:[\lor] 正是 stem:[\le_t] 下的交与并（有界时以 stem:[(0, 1)] 为底、stem:[(1, 0)] 为顶）；
-* **信息序**：stem:[(a_1, a_2) \le_k (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } a_2 \le b_2]，反映证实与证伪证据的同时累积（有界时以 stem:[(0, 0)] 为底、stem:[(1, 1)] 为顶）。
+* **真值序**：stem:[(a_1, a_2) \le_t (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } b_2 \le a_2]，\eqref{eq:tw-lat} 中的 stem:[\land] 和 stem:[\lor] 正是 stem:[\le_t] 下的交与并（有界时以 stem:[(0, 1)] 为底、stem:[(1, 0)] 为顶）；
+* **信息序**：stem:[(a_1, a_2) \le_k (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } a_2 \le b_2]，反映证实和证伪证据的同时累积（有界时以 stem:[(0, 0)] 为底、stem:[(1, 1)] 为顶）。
 
-一般地，取海廷代数 stem:[H] 中包含全体稠密元 stem:[D(H) \triangleq \{x \in H \mid \neg_H x = 0\}]（无底元时包含 stem:[\{a \lor (a \to c) \mid a, c \in H\}]）的滤子 stem:[F]，以及 stem:[H] 的任意理想 stem:[I]，定义子结构：
+一般地，取 stem:[H] 中包含 stem:[\{a \lor (a \to c) \mid a, c \in H\}] 的滤子 stem:[F]（当 stem:[H] 为海廷代数时，这恰好等价于包含全体稠密元 stem:[D(H) \triangleq \{x \in H \mid \neg_H x = 0\}]），以及 stem:[H] 的任意理想 stem:[I]，定义子结构：
 
 ++++
 \begin{equation}\label{eq:tw-fi}
@@ -545,23 +547,23 @@ Nelson 逻辑的代数模型最初由 Rasiowa 以 N-lattice（即 **Nelson algeb
 \end{equation}
 ++++
 
-容易验证 \eqref{eq:tw-fi} 对 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 封闭。以蕴含为例，设 stem:[(a, b), (c, d) \in \mathrm{Tw}(H, F, I)]：由分配律，stem:[(a \to c) \lor (a \land d) = ((a \to c) \lor a) \land ((a \to c) \lor d)]；因为 stem:[a \to c \ge \neg_H a] 且 stem:[\neg_H(a \lor \neg_H a) = 0]，第一因子不小于 stem:[a \lor \neg_H a \in D(H) \subseteq F]；因为 stem:[a \to c \ge c]，第二因子不小于 stem:[c \lor d \in F]，故两者之交仍在 stem:[F] 中；同时 stem:[(a \to c) \land (a \land d) = a \land c \land d \le c \land d \in I]。
+容易验证 \eqref{eq:tw-fi} 对 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 封闭。以蕴含为例，设 stem:[(a, b), (c, d) \in \mathrm{Tw}(H, F, I)]：由分配律有 stem:[(a \to c) \lor (a \land d) = \bigl(a \lor (a \to c)\bigr) \land \bigl((a \to c) \lor d\bigr)]。第一因子 stem:[a \lor (a \to c)] 按条件直接属于 stem:[F]（在有底元时它也自动不小于 stem:[a \lor \neg_H a \in D(H) \subseteq F]）；因为 stem:[a \to c \ge c]，第二因子不小于 stem:[c \lor d \in F]，所以两者之交仍在 stem:[F] 中；同时 stem:[(a \to c) \land (a \land d) = a \land c \land d \le c \land d \in I]。
 
-Sendlewski cite:[sendlewski1990nelson] 证明，每个 Nelson algebra（N3 的代数模型）都同构于某个取 stem:[I = \{0\}] 的 stem:[\mathrm{Tw}(H, F, \{0\})]（即要求 stem:[a \land b = 0] 以排除 glut）；Odintsov cite:[odintsov2008constructive] 将其推广至 N4-lattice，证明每个 N4-lattice 都同构于某个 stem:[\mathrm{Tw}(H, F, I)]（而全 twist-structure 类 stem:[\{\mathrm{Tw}(H) \mid H \in \mathsf{HA}\}] 与 stem:[\mathrm{Tw}(H, H, \{0\})] 已分别足以令 stem:[\mathrm{N4}^\bot] 与 N3 强完备）。取最简单的二元布尔代数 stem:[H = \mathbf{2} = \{0, 1\}]（此时 stem:[D(\mathbf{2}) = \{1\}]），不同参数立刻显出“N4”与“N3”得名的由来：
+Sendlewski cite:[sendlewski1990nelson] 证明，每个 Nelson algebra（N3 的代数模型）都同构于某个取 stem:[I = \{0\}] 的 stem:[\mathrm{Tw}(H, F, \{0\})]（即要求 stem:[a \land b = 0] 以排除 glut）；Odintsov cite:[odintsov2008constructive] 将这一表示定理推广至 N4-lattice，证明每个 N4-lattice 都同构于某个 stem:[\mathrm{Tw}(H, F, I)]，而且子类 stem:[\{\mathrm{Tw}(H) \mid H \in \mathsf{HA}\}] 和 stem:[\{\mathrm{Tw}(H, H, \{0\}) \mid H \in \mathsf{HA}\}] 已经分别足以令 stem:[\mathrm{N4}^\bot] 和 N3 强完备。取最简单的二元布尔代数 stem:[H = \mathbf{2} = \{0, 1\}]（此时 stem:[D(\mathbf{2}) = \{1\}]），不同参数立刻显出“N4”和“N3”得名的由来：
 
 * stem:[F = \mathbf{2}, I = \mathbf{2}]：得四元代数 stem:[\mathrm{Tw}(\mathbf{2}) = \{(1, 0), (0, 1), (0, 0), (1, 1)\}]，即 Belnap 的四值 bilattice stem:[\mathcal{FOUR}]（记作 stem:[\top, \bot, \mathsf{n}, \mathsf{b}]），对应允许 gap 与 glut 的 N4；
 * stem:[F = \mathbf{2}, I = \{0\}]：得三元链 stem:[\{(0, 1), (0, 0), (1, 0)\}]，对应允许 gap 但排除 glut 的 N3；
 * stem:[F = \{1\}, I = \{0\}]：得二元代数 stem:[\{(0, 1), (1, 0)\}]，退化为经典布尔代数。
 
-（仅凭 stem:[\mathrm{Tw}(\mathbf{2})] 不足以令 stem:[\mathrm{N4}^\bot] 完备，因 stem:[p \lor \neg p] 在其中的第一分量恒为 stem:[1]；N4 与 N3 的完备性都必须遍历全体基代数 stem:[H]。）
+不过仅凭 stem:[\mathrm{Tw}(\mathbf{2})] 并不足以令 stem:[\mathrm{N4}^\bot] 完备，因为 stem:[p \lor \neg p] 在其中的第一分量总是 stem:[1]；N4 和 N3 的完备性都必须遍历全体基代数 stem:[H]。
 
 == 2Int：将 Constructible Falsity 双边化
 
-Nelson 逻辑把证实与证伪的双轨证据写进了公式内部的 strong negation stem:[\sim_{\mathsf{N}}]，但证明论仍停留在单边判断 stem:[\Gamma \vdash C]。Wansing cite:[wansing2016falsification] 在此基础上做了两处改动：一方面去掉原始的 stem:[\sim_{\mathsf{N}}]，把证实与证伪直接提升为地位平等的两种推演判断（stem:[\vdash^{ + }] 与 stem:[\vdash^-]）；另一方面引入 co-implication stem:[\prec]，把 Gentzen 自然演绎中 stem:[\to] 的规则对称地对偶化到证伪侧，由此得到双边逻辑 2Int。
+Nelson 逻辑把证实和证伪的双轨证据写进了公式内部的 strong negation stem:[\sim_{\mathsf{N}}]，但证明论仍停留在单边判断 stem:[\Gamma \vdash C]。Wansing cite:[wansing2016falsification] 在此基础上做了两处改动：一方面去掉原始的 stem:[\sim_{\mathsf{N}}]，把证实和证伪直接提升为地位平等的两种推演判断（stem:[\vdash^{ + }] 和 stem:[\vdash^-]）；另一方面引入 co-implication stem:[\prec]，把 Gentzen 自然演绎中 stem:[\to] 的规则对称地对偶化到证伪侧，由此得到双边逻辑 2Int。
 
 === Kripke 语义与双重单调性
 
-2Int 直接沿用 N4 的 Kripke 模型 stem:[\mathcal{M} = (W, \le, v^{ + }, v^-)]——两个赋值 stem:[v^{ + }, v^-] 同时满足向上 persistence，且不加 N3 的互斥约束，允许 truth-value gap 与 glut 共存。原子命题与 stem:[\land, \lor, \to] 的正负条款与 \eqref{eq:nelson-kripke-imp} 完全相同，再补充常量 stem:[\bot, \top]（同 stem:[\mathrm{N4}^\bot]）与 stem:[\prec]：
+2Int 直接沿用 N4 的 Kripke 模型 stem:[\mathcal{M} = (W, \le, v^{ + }, v^-)]——两个赋值 stem:[v^{ + }, v^-] 同时满足 persistence，且不加 N3 的互斥约束，允许 truth-value gap 和 glut 共存。原子命题以及 stem:[\land, \lor, \to] 的正负条款与上节 N4 的 Kripke 语义完全相同（见 \eqref{eq:nelson-kripke-imp} 及其上方条款），再补充常量 stem:[\bot, \top]（同 stem:[\mathrm{N4}^\bot]）和 stem:[\prec]：
 
 ++++
 \begin{align}
@@ -572,7 +574,7 @@ w &\Vdash^- A \prec B \iff \forall w' \ge w.\, (w' \Vdash^- B \implies w' \Vdash
 \end{align}
 ++++
 
-对照 \eqref{eq:bi-kripke-coimp} 与 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}：在 2Int 中，要直接证伪 stem:[A \to B]，须同时给出前件 stem:[A] 的证实与后件 stem:[B] 的证伪；这与直接证实 stem:[A \prec B] 的条件完全一致。反过来，要证伪 stem:[A \prec B]，需要保证在一切未来状态 stem:[w' \ge w] 中，凡能证伪 stem:[B] 必能证伪 stem:[A]——也就是说，stem:[\to] 向前内化真值保持，stem:[\prec] 同样向前内化假值保持，全系统没有任何向后回溯的量词。正因为如此，若对 stem:[A \prec B] 的证伪改为 stem:[\forall w' \le w]，就会破坏 stem:[\Vdash^-] 的向上 persistence；而采用 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}，由结构归纳与 stem:[\le] 的传递性，stem:[\Vdash^{ + }] 与 stem:[\Vdash^-] 对一切公式都向上保持。
+对照 \eqref{eq:bi-kripke-coimp} 和 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}：在 2Int 中，要直接证伪 stem:[A \to B]，需要同时给出前件 stem:[A] 的证实和后件 stem:[B] 的证伪；这和直接证实 stem:[A \prec B] 的条件完全一致。反过来，回看前文 BiInt 对 \eqref{eq:bi-kripke-coimp} 取逆否得到的关系 stem:[w \nVdash A \prec B \iff \forall v \le w.\, (v \nVdash B \implies v \nVdash A)]，把其中的 stem:[\nVdash] 换成独立证伪关系 stem:[\Vdash^-]、再把向后量词 stem:[\forall v \le w] 翻转为向前量词 stem:[\forall w' \ge w]，就得到 2Int 中 stem:[A \prec B] 的证伪条件：在一切未来状态 stem:[w' \ge w] 中，只要能证伪 stem:[B] 就能证伪 stem:[A]。也就是说，stem:[\to] 向前内化真值保持，stem:[\prec] 同样向前内化假值保持，全系统没有任何向后回溯的量词。正因为如此，如果对 stem:[A \prec B] 的证伪保留向后量词 stem:[\forall w' \le w]，就会破坏 stem:[\Vdash^-] 的 persistence；而采用 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}，由结构归纳和 stem:[\le] 的传递性，stem:[\Vdash^{ + }] 和 stem:[\Vdash^-] 对一切公式都向上保持。
 
 将常量代入 \eqref{eq:2int-imp} 与 \eqref{eq:2int-coimp}，两种派生否定的双边语义如下：
 
@@ -585,7 +587,7 @@ w &\Vdash^- \sim A \iff \forall w' \ge w.\, w' \nVdash^- A \label{eq:2int-coneg}
 \end{align}
 ++++
 
-两者呈现精确的交错：stem:[\neg] 在证伪侧直接内化证实（stem:[w \Vdash^- \neg A \iff w \Vdash^{ + } A]），stem:[\sim] 在证实侧直接内化证伪（stem:[w \Vdash^{ + } \sim A \iff w \Vdash^- A]），而在各自另一侧则退回到经典的 Kripke 不可达否定。由此定义双边语义后承：给定 assumption 集 stem:[\Gamma] 与 **counterassumption** 集 stem:[\Delta]，对 stem:[* \in \{ + , -\}]，
+两者呈现精确的交错：stem:[\neg] 在证伪侧直接内化证实（stem:[w \Vdash^- \neg A \iff w \Vdash^{ + } A]），stem:[\sim] 在证实侧直接内化证伪（stem:[w \Vdash^{ + } \sim A \iff w \Vdash^- A]），而在各自另一侧则退回到标准的 Kripke 不可达否定。由此定义双边语义后承：给定假设集 stem:[\Gamma] 和**反假设**（counterassumption）集 stem:[\Delta]，对 stem:[* \in \{ + , -\}]，
 
 [stem]
 ++++
@@ -595,11 +597,11 @@ w &\Vdash^- \sim A \iff \forall w' \ge w.\, w' \nVdash^- A \label{eq:2int-coneg}
 
 === 证明系统：N2Int 与 Cut-Free 演算 SC2Int
 
-Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing2016falsification]：推导树中单横线表示从假设与反假设构造 stem:[C] 的证明，双横线表示构造 stem:[C] 的反驳（dual proof），普通假设记作 stem:[A]，反假设记作带双括号的标记公式。例如，stem:[A \to B] 的证明规则仍是 Int 的 stem:[({\to}\textsc{-I})] 与 stem:[({\to}\textsc{-E})]，stem:[A \to B] 的反驳引入规则从 stem:[A] 的证明与 stem:[B] 的反驳双线推出 stem:[A \to B] 的反驳，反驳消去规则像合取消去一样分别提取 stem:[A] 的证明或 stem:[B] 的反驳；对 stem:[A \prec B]，证明侧是成对引入/消去，反驳侧则以消去 counterassumption stem:[B] 并双线推出 stem:[A] 的反驳为引入规则。Wansing 证明了 N2Int 的 normalization 定理。
+Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing2016falsification]：推导树中单横线表示从假设和反假设构造 stem:[C] 的证明，双横线表示构造 stem:[C] 的反驳，普通假设记作 stem:[A]，反假设记作带双括号的标记公式。例如，stem:[A \to B] 的证明规则仍是 Int 的 stem:[({\to}\textsc{-I})] 和 stem:[({\to}\textsc{-E})]，stem:[A \to B] 的反驳引入规则从 stem:[A] 的证明和 stem:[B] 的反驳双线推出 stem:[A \to B] 的反驳，反驳消去规则像合取消去一样分别提取 stem:[A] 的证明或 stem:[B] 的反驳；对 stem:[A \prec B]，证明侧是成对引入/消去，反驳侧则以消去反假设 stem:[B] 并双线推出 stem:[A] 的反驳为引入规则。Wansing 证明了 N2Int 的 normalization 定理。
 
-下面列出 Ayhan cite:[ayhan2020cutfree] 提出的 G3i 风格 cut-free 矢列演算 **SC2Int**。矢列写作 stem:[\Gamma; \Delta \vdash^* C]（stem:[\Gamma, \Delta] 为多重集，stem:[* \in \{ + , -\}]）。
+下面列出 Ayhan cite:[ayhan2020cutfree] 提出的 G3ip 风格 cut-free 矢列演算 **SC2Int**。矢列写作 stem:[\Gamma; \Delta \vdash^* C]（stem:[\Gamma, \Delta] 为多重集，stem:[* \in \{ + , -\}]）。
 
-初始矢列（stem:[\bot] 的证明与 stem:[\top] 的反驳在语义上永不成立，故可推出任意极性的结论 stem:[C]）：
+初始矢列（stem:[\bot] 的证明和 stem:[\top] 的反驳在语义上永不成立，所以可推出任意极性的结论 stem:[C]）：
 
 [stem]
 ++++
@@ -613,7 +615,7 @@ Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing201
 \end{array}
 ++++
 
-逻辑规则中，上标 stem:[a] 表示主公式位于假设区 stem:[\Gamma]，上标 stem:[c] 表示主公式位于反假设区 stem:[\Delta]。合取与析取的规则（stem:[i \in \{1, 2\}]）：
+逻辑规则中，上标 stem:[a] 表示主公式位于假设区 stem:[\Gamma]，上标 stem:[c] 表示主公式位于反假设区 stem:[\Delta]。合取和析取的规则（stem:[i \in \{1, 2\}]）：
 
 [stem]
 ++++
@@ -629,7 +631,7 @@ Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing201
 \end{array}
 ++++
 
-蕴含与 co-implication 的规则（为吸收收缩规则，stem:[({\to}\textsc{-L}^a)] 与 stem:[({\prec}\textsc{-L}^c)] 在左前提中各自保留主公式）：
+蕴含和 co-implication 的规则（为吸收收缩规则，stem:[({\to}\textsc{-L}^a)] 和 stem:[({\prec}\textsc{-L}^c)] 在左前提中各自保留主公式）：
 
 [stem]
 ++++
@@ -645,7 +647,7 @@ Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing201
 \end{array}
 ++++
 
-在 SC2Int 中，弱化、收缩以及如下两条分别匹配 stem:[ + ] 与 stem:[ - ] 极性的 Cut 规则全部可容许，无需任何嵌套结构或 display postulate cite:[ayhan2020cutfree]：
+在 SC2Int 中，弱化、收缩以及如下两条分别匹配 stem:[ + ] 和 stem:[ - ] 极性的 Cut 规则全部可容许，无需任何嵌套结构或 display postulate cite:[ayhan2020cutfree]：
 
 [stem]
 ++++
@@ -655,11 +657,11 @@ Wansing 最初以双边自然演绎系统 **N2Int** 定义 2Int cite:[wansing201
 \end{array}
 ++++
 
-注意 stem:[\textsc{Cut}^{ + }] 与 stem:[\textsc{Cut}^-] 之间没有跨极性碰撞规则：即使同时拥有 stem:[\vdash^{ + } A] 与 stem:[\vdash^- A]，也不能消去 stem:[A] 推出任意结论，这在语法上直接保证了次协调性。对照上一节的 GN4 可以看出，SC2Int 把原本写在单边矢列左侧的 stem:[\sim_{\mathsf{N}} A] 移入反假设区 stem:[\Delta]，把结论 stem:[\vdash \sim_{\mathsf{N}} C] 改写为 stem:[\vdash^- C]，并去掉了 stem:[\sim_{\mathsf{N}}\sim_{\mathsf{N}}] 规则；若像 GN3 那样额外加入跨极性碰撞公理 stem:[\overline{\Gamma, A; \Delta, A \vdash^* C}]，则得到对应 N3 的一致版本。
+注意 stem:[\textsc{Cut}^{ + }] 和 stem:[\textsc{Cut}^-] 之间没有跨极性碰撞规则：即使同时拥有 stem:[\vdash^{ + } A] 和 stem:[\vdash^- A]，也不能消去 stem:[A] 推出任意结论，这在语法上直接保证了次协调性。对照上一节的 GN4 可以看出，SC2Int 把原本写在单边矢列左侧的 stem:[\sim_{\mathsf{N}} A] 移入反假设区 stem:[\Delta]，把结论 stem:[\vdash \sim_{\mathsf{N}} C] 改写为 stem:[\vdash^- C]，并去掉了 stem:[\sim_{\mathsf{N}}\sim_{\mathsf{N}}] 规则；如果像 GN3 那样额外加入原子跨极性碰撞公理 stem:[\overline{\Gamma, p; \Delta, p \vdash^* C}]（一般公式 stem:[A] 的对应形式同样可由结构归纳导出），就得到对应 N3 的一致版本。
 
 === 向 Int 的忠实嵌入与逻辑性质
 
-对比 SC2Int 与标准直觉主义演算 G3ip，两者的规则几乎一一对应。为每个原子命题 stem:[p] 引入一对互异的新原子 stem:[p^{ + }] 与 stem:[p^-]，按 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp} 定义两个翻译函数 stem:[t^{ + }, t^-] 将 2Int 公式映入 Int：
+对比 SC2Int 和标准直觉主义演算 G3ip，两者的规则几乎一一对应。为每个原子命题 stem:[p] 引入一对互异的新原子 stem:[p^{ + }] 和 stem:[p^-]，按上文 2Int 的 Kripke 条款（特别见 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}）定义两个翻译函数 stem:[t^{ + }, t^-] 将 2Int 公式映入 Int：
 
 ++++
 \begin{align}
@@ -672,7 +674,7 @@ t^+(A \prec B) &= t^+(A) \land t^-(B), & t^-(A \prec B) &= t^-(B) \to t^-(A) \la
 \end{align}
 ++++
 
-SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 G3ip 中的一条规则（例如 stem:[({\to}\textsc{-R}^-)] 与 stem:[({\prec}\textsc{-R}^{ + })] 译为 stem:[({\land}\textsc{-R})]，stem:[({\prec}\textsc{-R}^-)] 译为 stem:[({\to}\textsc{-R})]）。由此得到 2Int 向 Int 的**忠实嵌入** cite:[wansing2016falsification]：对任意 stem:[* \in \{ + , -\}]，
+SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 G3ip 中的一条规则（例如 stem:[({\to}\textsc{-R}^-)] 和 stem:[({\prec}\textsc{-R}^{ + })] 译为 stem:[({\land}\textsc{-R})]，stem:[({\prec}\textsc{-R}^-)] 译为 stem:[({\to}\textsc{-R})]），这直接证得正向嵌入；反向则借助 G3ip 的 cut-free 性（子公式性质），从终端矢列向上追踪每个译后公式的源公式与极性，将 G3ip 推导唯一抬升回 SC2Int。由此得到 2Int 向 Int 的**忠实嵌入** cite:[wansing2016falsification]：对任意 stem:[* \in \{ + , -\}]，
 
 ++++
 \begin{equation}\label{eq:2int-emb}
@@ -681,11 +683,11 @@ SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 
 \end{equation}
 ++++
 
-（语义上同样直接：2Int 的 Kripke 模型 stem:[(W, \le, v^{ + }, v^-)] 与新字母表上的 Int 模型 stem:[(W, \le, V)]（令 stem:[w \in V(p^*) \iff p \in v^*(w)]）一一对应，且 stem:[w \Vdash^* A \iff w \Vdash t^*(A)]。）因此，SC2Int 的可靠性、强完备性、可判定性与有限模型性均可直接由 Int 导出。同时，当 stem:[\Gamma] 与 stem:[C] 不含 stem:[\prec] 且 stem:[\Delta = \emptyset] 时，翻译用不到 stem:[t^-]，故 2Int 的证实侧是 Int 的保守扩张；当 stem:[\Delta] 与 stem:[C] 不含 stem:[\to] 且 stem:[\Gamma = \emptyset] 时，翻译用不到 stem:[t^{ + }]，将预序 stem:[\le] 反转并把 stem:[\Vdash^-] 视作 stem:[\nVdash]，即知 stem:[\emptyset; \Delta \vdash_{\mathrm{2Int}}^- C] 忠实对应 DualInt 中的对偶推演 stem:[C \vdash_{\mathrm{DualInt}} \Delta]。
+在语义上，这一等价同样直接：2Int 的 Kripke 模型 stem:[(W, \le, v^{ + }, v^-)] 与新字母表上的 Int 模型 stem:[(W, \le, V)] 一一对应——只需令 stem:[w \in V(p^*) \iff p \in v^*(w)]——且归纳可知 stem:[w \Vdash^* A \iff w \Vdash t^*(A)]。因此，SC2Int 的可靠性、强完备性、可判定性和有限模型性都可以直接由 Int 导出。同时，当 stem:[\Gamma] 和 stem:[C] 不含 stem:[\prec] 且 stem:[\Delta = \emptyset] 时，翻译用不到 stem:[t^-]，所以 2Int 的证实侧是 Int 的保守扩张；当有限多重集 stem:[\Delta] 和 stem:[C] 不含 stem:[\to] 且 stem:[\Gamma = \emptyset] 时，翻译用不到 stem:[t^{ + }]，将预序 stem:[\le] 反转并把 stem:[\Vdash^-] 视作 stem:[\nVdash]，原条件“stem:[\forall D \in \Delta.\, w \nVdash D] 蕴含 stem:[w \nVdash C]”取逆否即化为“stem:[w \Vdash C] 蕴含存在 stem:[D \in \Delta] 使 stem:[w \Vdash D]”，因此 stem:[\emptyset; \Delta \vdash_{\mathrm{2Int}}^- C] 忠实对应 DualInt 中的有限多结论对偶推演 stem:[C \vdash_{\mathrm{DualInt}} \Delta]。
 
 借助 cut-free 的 SC2Int 与嵌入 \eqref{eq:2int-emb}，可以集中读出 2Int 的核心元逻辑性质：
 
-* **双向演绎定理与跨极性内化**：由 stem:[({\to}\textsc{-R}^{ + })]、stem:[({\prec}\textsc{-R}^-)] 与 Cut，同时成立标准演绎定理与对偶演绎定理：
+* **双向演绎定理与跨极性内化**：由 stem:[({\to}\textsc{-R}^{ + })]、stem:[({\prec}\textsc{-R}^-)] 和 Cut，同时成立标准演绎定理和对偶演绎定理：
 +
 [stem]
 ++++
@@ -693,17 +695,17 @@ SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 
 \Gamma; \Delta, B \vdash^- A \iff \Gamma; \Delta \vdash^- A \prec B
 ++++
 +
-同时，因 stem:[t^{ + }(\sim B) = t^-(B)] 且 stem:[t^-(\neg A) = t^{ + }(A)]，跨极性的前提转移同样可以内化：stem:[\Gamma; \Delta, B \vdash^{ + } C \iff \Gamma; \Delta \vdash^{ + } \sim B \to C]，stem:[\Gamma, A; \Delta \vdash^- C \iff \Gamma; \Delta \vdash^- C \prec \neg A]。
-* **Disjunction property 与 constructible refutation**：由于 SC2Int 是 cut-free 的，若 stem:[\emptyset; \emptyset \vdash^{ + } A \lor B]，末步必为 stem:[({\lor}\textsc{-R}^{ + }_1)] 或 stem:[({\lor}\textsc{-R}^{ + }_2)]，故 stem:[\vdash^{ + } A] 或 stem:[\vdash^{ + } B]。对偶地，若 stem:[\emptyset; \emptyset \vdash^- A \land B]，末步必为 stem:[({\land}\textsc{-R}^-_1)] 或 stem:[({\land}\textsc{-R}^-_2)]，故 stem:[\vdash^- A] 或 stem:[\vdash^- B]（等价地，co-negation stem:[\sim] 满足 constructible refutation：若 stem:[\vdash^{ + } \sim(A \land B)]，则 stem:[\vdash^{ + } \sim A] 或 stem:[\vdash^{ + } \sim B]；但 stem:[\sim] 并非 Nelson 的 strong negation，因为在单世界 gap 模型 stem:[v^{ + }(w) = v^-(w) = \emptyset] 下有 stem:[w \Vdash^{ + } \sim\sim p] 而 stem:[w \nVdash^{ + } p]）。同样，stem:[\vdash^- A \to B] 与 stem:[\vdash^{ + } A \prec B] 均蕴含同时可证 stem:[A] 且可反驳 stem:[B]。
-* **Paracomplete 与 paraconsistent**：2Int 对 stem:[\neg] 与 stem:[\sim] 都是 paracomplete 的——不仅 stem:[\nvdash^{ + } p \lor \neg p]，连弱排中律 stem:[\nvdash^{ + } p \lor \sim p] 也失效（单世界 stem:[v^{ + }(w) = v^-(w) = \emptyset] 即为反例，亦由 disjunction property 立即排除）。另一方面，2Int 对 stem:[\sim] 与双边冲突是 paraconsistent 的：stem:[p \land \sim p \nvdash^{ + } q] 且 stem:[p; p \nvdash^{ + } q]（单世界 stem:[p \in v^{ + }(w) \cap v^-(w)]、stem:[q \notin v^{ + }(w)]）；但对 stem:[\neg] 仍满足 explosion，stem:[p \land \neg p \vdash^{ + } q]（因为可导出 stem:[\bot] 并使用 stem:[({\bot}\textsc{-L}^a)]）。
-* **不满足 DN 规则**：由于 2Int 的所有联结词都只向前看，对任意局部反例 stem:[(\mathcal{M}, w_0)] 截取上闭子模型 stem:[{\uparrow} w_0]，由 stem:[\Vdash^{ + }] 与 stem:[\Vdash^-] 的向上 persistence 即得全局反例，因此 2Int 的局部后承与全局后承完全重合，不会出现 wBIL 与 sBIL 那样的分裂。不仅如此，连空前提的 stem:[\textsc{DN}_w]（stem:[\frac{\vdash^{ + } A}{\vdash^{ + } \neg\sim A}]）在 2Int 中也不成立。取 stem:[A = p \to p]：显然 stem:[\emptyset; \emptyset \vdash^{ + } p \to p]；但由 \eqref{eq:2int-neg}–\eqref{eq:2int-coneg}，stem:[w \Vdash^{ + } \neg\sim(p \to p) \iff \forall w' \ge w.\, w' \nVdash^- (p \to p)]，在单世界 glut 模型 stem:[p \in v^{ + }(w) \cap v^-(w)] 中有 stem:[w \Vdash^- (p \to p)]，故 stem:[\nvdash^{ + } \neg\sim(p \to p)]。
-* **stem:[\leftrightarrow] 替换律失效**：与 N4 相同，stem:[\vdash^{ + } A \leftrightarrow B] 不足以在任意上下文中互换 stem:[A] 与 stem:[B]。stem:[t^{ + }(p \to p) = p^{ + } \to p^{ + } \equiv \top = t^{ + }(\top)]，故 stem:[\vdash^{ + } (p \to p) \leftrightarrow \top]；但在上述单世界 glut 模型中，stem:[w \Vdash^{ + } \sim(p \to p)] 而 stem:[w \nVdash^{ + } \sim\top]，因此 stem:[\nvdash^{ + } \sim(p \to p) \leftrightarrow \sim\top]。欲使两个公式在一切上下文中可互换，必须要求两者在正负两侧同时等价，即强等价 stem:[\vdash^{ + } (A \leftrightarrow B) \land (\sim A \leftrightarrow \sim B)]。
+同时，因为 stem:[t^{ + }(\sim B) = t^-(B)] 且 stem:[t^-(\neg A) = t^{ + }(A)]，跨极性的前提转移同样可以内化：stem:[\Gamma; \Delta, B \vdash^{ + } C \iff \Gamma; \Delta \vdash^{ + } \sim B \to C]，stem:[\Gamma, A; \Delta \vdash^- C \iff \Gamma; \Delta \vdash^- C \prec \neg A]。
+* **Disjunction property 与 constructible refutation**：由于 SC2Int 是 cut-free 的，如果 stem:[\emptyset; \emptyset \vdash^{ + } A \lor B]，末步必为 stem:[({\lor}\textsc{-R}^{ + }_1)] 或 stem:[({\lor}\textsc{-R}^{ + }_2)]，所以 stem:[\vdash^{ + } A] 或 stem:[\vdash^{ + } B]。对偶地，如果 stem:[\emptyset; \emptyset \vdash^- A \land B]，末步必为 stem:[({\land}\textsc{-R}^-_1)] 或 stem:[({\land}\textsc{-R}^-_2)]，所以 stem:[\vdash^- A] 或 stem:[\vdash^- B]。等价地说，co-negation stem:[\sim] 满足 constructible refutation：如果 stem:[\vdash^{ + } \sim(A \land B)]，那么 stem:[\vdash^{ + } \sim A] 或 stem:[\vdash^{ + } \sim B]；不过 stem:[\sim] 并非 Nelson 的 strong negation，因为在单世界 gap 模型 stem:[v^{ + }(w) = v^-(w) = \emptyset] 下有 stem:[w \Vdash^{ + } \sim\sim p] 而 stem:[w \nVdash^{ + } p]。同样，stem:[\vdash^- A \to B] 和 stem:[\vdash^{ + } A \prec B] 都蕴含同时可证 stem:[A] 且可反驳 stem:[B]。
+* **Paracomplete 与 paraconsistent**：2Int 对 stem:[\neg] 和 stem:[\sim] 都是 paracomplete 的——不仅 stem:[\nvdash^{ + } p \lor \neg p]，连弱排中律 stem:[\nvdash^{ + } p \lor \sim p] 也失效（单世界 stem:[v^{ + }(w) = v^-(w) = \emptyset] 就是反例，也可以由 disjunction property 直接排除）。另一方面，2Int 对 stem:[\sim] 和双边冲突是 paraconsistent 的：stem:[p \land \sim p \nvdash^{ + } q] 且 stem:[p; p \nvdash^{ + } q]（单世界 stem:[p \in v^{ + }(w) \cap v^-(w)]、stem:[q \notin v^{ + }(w)]）；但对 stem:[\neg] 仍满足 explosion，stem:[p \land \neg p \vdash^{ + } q]（因为可以导出 stem:[\bot] 并使用 stem:[({\bot}\textsc{-L}^a)]）。
+* **不满足 DN 规则**：由于 2Int 的所有联结词都只向前看，对任意局部反例 stem:[(\mathcal{M}, w_0)] 截取由 stem:[w_0] 生成的上闭子模型 stem:[{\uparrow} w_0]，由生成子模型真值不变性与 stem:[\Vdash^{ + }, \Vdash^-] 的 persistence，所有前提在整个子模型上成立而结论在 stem:[w_0] 处仍不成立，由此直接得到全局反例。因此 2Int 的局部后承和全局后承完全重合，不会出现 wBIL 与 sBIL 那样的分裂。不仅如此，连空前提的 stem:[\textsc{DN}_w]（stem:[\frac{\vdash^{ + } A}{\vdash^{ + } \neg\sim A}]）在 2Int 中也不成立。取 stem:[A = p \to p]：显然 stem:[\emptyset; \emptyset \vdash^{ + } p \to p]；但由 \eqref{eq:2int-neg}–\eqref{eq:2int-coneg}，stem:[w \Vdash^{ + } \neg\sim(p \to p) \iff \forall w' \ge w.\, w' \nVdash^- (p \to p)]，在单世界 glut 模型 stem:[p \in v^{ + }(w) \cap v^-(w)] 中有 stem:[w \Vdash^- (p \to p)]，所以 stem:[\nvdash^{ + } \neg\sim(p \to p)]。
+* **stem:[\leftrightarrow] 替换律失效**：和 N4 一样，stem:[\vdash^{ + } A \leftrightarrow B] 不足以在任意上下文中互换 stem:[A] 和 stem:[B]。因为 stem:[t^{ + }(p \to p) = p^{ + } \to p^{ + } \equiv \top = t^{ + }(\top)]，所以 stem:[\vdash^{ + } (p \to p) \leftrightarrow \top]；但在上述单世界 glut 模型中，stem:[w \Vdash^{ + } \sim(p \to p)] 而 stem:[w \nVdash^{ + } \sim\top]，因此 stem:[\nvdash^{ + } \sim(p \to p) \leftrightarrow \sim\top]。要使两个公式在一切上下文中都可以互换，必须要求两者在正负两侧同时等价，即强等价 stem:[\vdash^{ + } (A \leftrightarrow B) \land (\sim A \leftrightarrow \sim B)]。
 
-在 Curry–Howard 对应上，与 BiInt 将 stem:[A \prec B] 解释为 coroutine 不同，Ayhan cite:[ayhan2025meaning] 为 N2Int 构造了 two-sorted typed stem:[\lambda]-calculus：项分为证明项与反驳项两类，stem:[A \prec B] 的证明项就是一个 stem:[A] 的证明项与一个 stem:[B] 的反驳项的有序对，而 stem:[A \prec B] 的反驳项则是把 stem:[B] 的反驳项映为 stem:[A] 的反驳项的函数抽象。
+在 Curry–Howard 对应上，与 BiInt 将 stem:[A \prec B] 解释为 coroutine 不同，Ayhan cite:[ayhan2025meaning] 为 N2Int 构造了 two-sorted typed stem:[\lambda]-calculus：项分为证明项和反驳项两类，stem:[A \prec B] 的证明项就是一个 stem:[A] 的证明项和一个 stem:[B] 的反驳项的有序对，而 stem:[A \prec B] 的反驳项则是把 stem:[B] 的反驳项映为 stem:[A] 的反驳项的函数抽象。
 
 === 代数语义：Twist-Structure 与 N4 的可定义等价
 
-由嵌入 \eqref{eq:2int-emb}（具体条款见 \eqref{eq:2int-emb-imp}–\eqref{eq:2int-emb-coimp}）可见，2Int 的代数模型正是上一节在海廷代数 stem:[H] 上构造的全 twist-structure stem:[\mathrm{Tw}(H)]：保留 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 中的 stem:[\land, \lor, \to] 以及 stem:[\bot = (0, 1)]、stem:[\top = (1, 0)]，将原始的 stem:[\sim_{\mathsf{N}}] 替换为 co-implication 运算：
+由嵌入 \eqref{eq:2int-emb}（其中蕴含与 co-implication 条款见 \eqref{eq:2int-emb-imp}–\eqref{eq:2int-emb-coimp}）可见，2Int 的代数模型正是上一节在海廷代数 stem:[H] 上构造的全 twist-structure stem:[\mathrm{Tw}(H)]：保留 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 中的 stem:[\land, \lor, \to] 以及 stem:[\bot = (0, 1)]、stem:[\top = (1, 0)]，将原始的 stem:[\sim_{\mathsf{N}}] 替换为 co-implication 运算：
 
 ++++
 \begin{equation}\label{eq:tw-ops}
@@ -711,7 +713,7 @@ SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 
 \end{equation}
 ++++
 
-在指派真值集 stem:[D^{ + } = \{1\} \times H] 之外，再配以指派假值集 stem:[D^- = H \times \{1\}]（两者相交于 stem:[(1, 1)]，并集不含 stem:[(0, 0)]）。对任意同态赋值 stem:[v : \mathrm{Form} \to \mathrm{Tw}(H)]，记 stem:[v(A) = (v_1(A), v_2(A))]，则 stem:[v] 与 stem:[H] 上的 Int 赋值 stem:[\hat{v}(p^{ + }) = v_1(p),\, \hat{v}(p^-) = v_2(p)] 一一对应，且 stem:[v_1(A) = \hat{v}(t^{ + }(A))]、stem:[v_2(A) = \hat{v}(t^-(A))]。结合 \eqref{eq:2int-emb} 与 Int 对海廷代数的强完备性，2Int 相对 bilateral matrix 类 stem:[\{\langle \mathrm{Tw}(H), D^{ + }, D^- \rangle \mid H \in \mathsf{HA}\}] 可靠且强完备：对任意 stem:[* \in \{ + , -\}]，
+在指派真值集 stem:[D^{ + } = \{1\} \times H] 之外，再补充指派假值集 stem:[D^- = H \times \{1\}]（两者相交于 stem:[(1, 1)]，并集不含 stem:[(0, 0)]）。对任意同态赋值 stem:[v : \mathrm{Form} \to \mathrm{Tw}(H)]，记 stem:[v(A) = (v_1(A), v_2(A))]，则 stem:[v] 与 stem:[H] 上的 Int 赋值 stem:[\hat{v}(p^{ + }) = v_1(p),\, \hat{v}(p^-) = v_2(p)] 一一对应，且 stem:[v_1(A) = \hat{v}(t^{ + }(A))]、stem:[v_2(A) = \hat{v}(t^-(A))]。结合 \eqref{eq:2int-emb} 和 Int 对海廷代数的强完备性，2Int 相对 bilateral matrix 类 stem:[\{\langle \mathrm{Tw}(H), D^{ + }, D^- \rangle \mid H \in \mathsf{HA}\}] 可靠且强完备：对任意 stem:[* \in \{ + , -\}]，
 
 [stem]
 ++++
@@ -719,9 +721,9 @@ SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后，都精确对应 
 \iff \forall H \in \mathsf{HA}.\, \forall v.\, \bigl(v[\Gamma] \subseteq D^+ \text{ 且 } v[\Delta] \subseteq D^- \implies v(C) \in D^*\bigr)
 ++++
 
-（Agudelo-Agudelo cite:[agudelo2024wansing] 进一步通过 quasi-twist structure——推广到 stem:[\mathrm{Tw}(H)] 的一般子代数——给出了 2Int 的系统代数与拓扑刻画；若按强等价 stem:[(A \leftrightarrow B) \land (\sim A \leftrightarrow \sim B)] 构造 Lindenbaum–Tarski 商代数，该商代数直接嵌入 Int 的 Lindenbaum–Tarski 海廷代数所生成的全 twist-structure。）
+进一步地，Agudelo-Agudelo cite:[agudelo2024wansing] 通过 quasi-twist structure（推广到 stem:[\mathrm{Tw}(H)] 的一般子代数）系统地给出了 2Int 的代数和拓扑刻画；如果按强等价 stem:[(A \leftrightarrow B) \land (\sim A \leftrightarrow \sim B)] 构造 Lindenbaum–Tarski 商代数，该商代数会直接嵌入 Int 的 Lindenbaum–Tarski 海廷代数所生成的全 twist-structure。
 
-配备 \eqref{eq:tw-ops} 的 stem:[\mathrm{Tw}(H)] 按真值序 stem:[\le_t] 并非 bi-Heyting algebra。在四元代数 stem:[\mathrm{Tw}(\mathbf{2})] 上取 stem:[x = (0, 0)]、stem:[y = (1, 1)]、stem:[z = (0, 1)]：此时 stem:[x \land y = (0, 1) \le_t z] 成立，但 stem:[y \to z = (1 \to 0, 1 \land 1) = (0, 1)]，而 stem:[x = (0, 0) \not\le_t (0, 1)]（因 stem:[1 \not\le 0]）。这是因为 \eqref{eq:tw-lat}–\eqref{eq:tw-ops} 把伴随关系拆开放进了两个独立分量上。定义两条分量预序 stem:[x \le_1 y \iff x_1 \le y_1] 与 stem:[x \le_2 y \iff y_2 \le x_2]（满足 stem:[x \le_t y \iff x \le_1 y \text{ 且 } x \le_2 y]）：
+配备 \eqref{eq:tw-ops} 的 stem:[\mathrm{Tw}(H)] 按真值序 stem:[\le_t] 并非 bi-Heyting algebra。在四元代数 stem:[\mathrm{Tw}(\mathbf{2})] 上取 stem:[x = (0, 0)]、stem:[y = (1, 1)]、stem:[z = (0, 1)]：此时 stem:[x \land y = (0, 1) \le_t z] 成立，但 stem:[y \to z = (1 \to 0, 1 \land 1) = (0, 1)]，而 stem:[x = (0, 0) \not\le_t (0, 1)]（因为 stem:[1 \not\le 0]）。这是因为 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 和 \eqref{eq:tw-ops} 把伴随关系拆开放进了两个独立分量上。定义两条分量预序 stem:[x \le_1 y \iff x_1 \le y_1] 和 stem:[x \le_2 y \iff y_2 \le x_2]（满足 stem:[x \le_t y \iff x \le_1 y \text{ 且 } x \le_2 y]）：
 
 [stem]
 ++++
@@ -731,9 +733,9 @@ x \prec y \le_2 z &\iff z_2 \le y_2 \to x_2 \iff y_2 \land z_2 \le x_2 \iff x \l
 \end{aligned}
 ++++
 
-BiInt 把 stem:[\cdot \land b \dashv b \to \cdot] 与 stem:[\cdot \prec b \dashv b \lor \cdot] 同时施加在同一个偏序 stem:[\le] 上；2Int 则把前者交给证实分量 stem:[\le_1]，把后者交给证伪分量 stem:[\le_2]，避开了两个伴随之间的直接冲突。
+BiInt 把 stem:[\cdot \land b \dashv b \to \cdot] 和 stem:[\cdot \prec b \dashv b \lor \cdot] 同时施加在同一个偏序 stem:[\le] 上；2Int 则把前者交给证实分量 stem:[\le_1]，把后者交给证伪分量 stem:[\le_2]，避开了两个伴随之间的直接冲突。
 
-借由共享的 stem:[\mathrm{Tw}(H)]，可以精确核对 2Int 与 stem:[\mathrm{N4}^\bot] 的关系。对比三种否定在 stem:[(a_1, a_2) \in \mathrm{Tw}(H)] 上的作用：
+借由共享的 stem:[\mathrm{Tw}(H)]，可以精确核对 2Int 和 stem:[\mathrm{N4}^\bot] 的关系。对比三种否定在 stem:[(a_1, a_2) \in \mathrm{Tw}(H)] 上的作用：
 
 [stem]
 ++++
@@ -742,7 +744,7 @@ BiInt 把 stem:[\cdot \land b \dashv b \to \cdot] 与 stem:[\cdot \prec b \dashv
 \sim_{\mathsf{N}}(a_1, a_2) = (a_2,\; a_1)
 ++++
 
-在 stem:[\mathrm{N4}^\bot] 中，stem:[\prec] 可以直接定义为 stem:[A \prec B \triangleq \sim_{\mathsf{N}}(\sim_{\mathsf{N}} B \to \sim_{\mathsf{N}} A)]：代入验证得 stem:[\sim_{\mathsf{N}}((b_2, b_1) \to (a_2, a_1)) = \sim_{\mathsf{N}}(b_2 \to a_2, b_2 \land a_1) = (a_1 \land b_2, b_2 \to a_2)]。反过来，stem:[\neg] 与 stem:[\sim] 都不能直接给出 stem:[(a_2, a_1)]，学界一度将“带 strong negation 的 2Int”视为严格扩张 cite:[agudelo2024wansing]。直到 2025 年，Oddsson cite:[oddsson2025strong] 证明 stem:[\sim_{\mathsf{N}}] 在 2Int 中本身就可定义（且无需用到常量 stem:[\bot, \top]）：
+在 stem:[\mathrm{N4}^\bot] 中，stem:[\prec] 可以直接定义为 stem:[A \prec B \triangleq \sim_{\mathsf{N}}(\sim_{\mathsf{N}} B \to \sim_{\mathsf{N}} A)]：代入验证得 stem:[\sim_{\mathsf{N}}((b_2, b_1) \to (a_2, a_1)) = \sim_{\mathsf{N}}(b_2 \to a_2, b_2 \land a_1) = (a_1 \land b_2, b_2 \to a_2)]。反过来，stem:[\neg] 和 stem:[\sim] 都不能直接给出 stem:[(a_2, a_1)]，学界一度将“带 strong negation 的 2Int”视为独立扩张 cite:[agudelo2024wansing]。直到 2025 年，Oddsson cite:[oddsson2025strong] 证明 stem:[\sim_{\mathsf{N}}] 在 2Int 中本身就可定义（而且无需用到常量 stem:[\bot, \top]）：
 
 ++++
 \begin{equation}\label{eq:oddsson}
@@ -750,7 +752,7 @@ BiInt 把 stem:[\cdot \land b \dashv b \to \cdot] 与 stem:[\cdot \prec b \dashv
 \end{equation}
 ++++
 
-在任意海廷代数的 stem:[\mathrm{Tw}(H)] 中，记 stem:[x = (a_1, a_2)]，逐项套用 \eqref{eq:tw-lat}–\eqref{eq:tw-ops} 与海廷代数恒等式（stem:[a \to (a \land b) = a \to b]、stem:[a \land (a \to b) = a \land b]、stem:[a \le b \to a]）即可验证：
+对任意海廷代数 stem:[H]，在 stem:[\mathrm{Tw}(H)] 中记 stem:[x = (a_1, a_2)]，逐项套用 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 和 \eqref{eq:tw-ops}，结合海廷代数恒等式（stem:[a \to (a \land b) = a \to b]、stem:[a \land (a \to b) = a \land b]、stem:[a \le b \to a]）即可验证：
 
 [stem]
 ++++
@@ -763,18 +765,18 @@ x \land \bigl(x \to (x \prec x)\bigr)
 \end{aligned}
 ++++
 
-将最后两项取 stem:[\lor]，第一分量为 stem:[(a_1 \land a_2) \lor a_2 = a_2]，第二分量为 stem:[(a_1 \lor a_2) \land (a_2 \to a_1) = a_1 \lor (a_1 \land a_2) = a_1]，结果恰为 stem:[(a_2, a_1)]。因此在 \eqref{eq:oddsson} 的意义下，2Int 与 stem:[\mathrm{N4}^\bot]（即 N4 加入 stem:[\bot] 后的保守扩张）在可定义性上相互等价：对任意后承有 stem:[\Gamma; \Delta \vdash_{\mathrm{2Int}}^{ + } C \iff \Gamma \cup {\sim_{\mathsf{N}}}[\Delta\] \vdash_{\mathrm{N4}^\bot} C] 与 stem:[\Gamma; \Delta \vdash_{\mathrm{2Int}}^- C \iff \Gamma \cup {\sim_{\mathsf{N}}}[\Delta\] \vdash_{\mathrm{N4}^\bot} \sim_{\mathsf{N}} C]。不过有一点须分清：2Int 对应的是允许 glut 的 N4 / stem:[\mathrm{N4}^\bot]，而非带 explosion 公理的 N3；在形式上，2Int 以不含原始否定的双边推演为出发点，把证明与反驳的对立留在判断形式上。
+将最后两项取 stem:[\lor]，第一分量为 stem:[(a_1 \land a_2) \lor a_2 = a_2]，第二分量为 stem:[(a_1 \lor a_2) \land (a_2 \to a_1) = a_1 \lor (a_1 \land a_2) = a_1]，结果恰好是 stem:[(a_2, a_1)]。由此在任意 stem:[\mathrm{Tw}(H)] 上，2Int 与 stem:[\mathrm{N4}^\bot]（即 N4 加入 stem:[\bot] 后的保守扩张）的联结词在 \eqref{eq:oddsson} 下相互可定义；再注意到对任意公式 stem:[D] 都有 stem:[v(D) \in D^- \iff v(\sim_{\mathsf{N}} D) \in D^{ + }]，结合 2Int 和 stem:[\mathrm{N4}^\bot] 相对全体全 twist-structure 类 stem:[\{\mathrm{Tw}(H) \mid H \in \mathsf{HA}\}] 的强完备性，即可在后承关系上建立等价：stem:[\Gamma; \Delta \vdash_{\mathrm{2Int}}^{ + } C \iff \Gamma \cup {\sim_{\mathsf{N}}}[\Delta\] \vdash_{\mathrm{N4}^\bot} C] 以及 stem:[\Gamma; \Delta \vdash_{\mathrm{2Int}}^- C \iff \Gamma \cup {\sim_{\mathsf{N}}}[\Delta\] \vdash_{\mathrm{N4}^\bot} \sim_{\mathsf{N}} C]。不过有一点需要分清：2Int 对应的是允许 glut 的 N4 / stem:[\mathrm{N4}^\bot]，而不是带 explosion 公理的 N3；在形式上，2Int 以不含原始否定的双边推演为出发点，把证明和反驳的对立留在判断形式上。
 
 == 三者谱系与设计分野
 
-尽管 BiInt、Nelson 逻辑与 2Int 常在“双 + 直觉主义”的语境下并提，三者在谱系上分属两个流派：
+尽管 BiInt、Nelson 逻辑和 2Int 常在“双 + 直觉主义”的语境下并提，三者在谱系上分属两个流派：
 
 [cols="1,2,2", options="header"]
 |===
 | 逻辑系统 | 核心联结词与推演形式 | 与 constructible falsity 的谱系关系
 
 | Nelson 逻辑（N3 / N4）
-| 在 stem:[\mathrm{Int}^{ + }] 上增加原始 strong negation stem:[\sim_{\mathsf{N}}]，单边推演 stem:[\Gamma \vdash C]（N3 含 explosion，N4 为 paraconsistent）
+| 在 stem:[\mathrm{Int}^{ + }] 上增加原始 strong negation stem:[\sim_{\mathsf{N}}]，单边推演 stem:[\Gamma \vdash C]（N3 含 explosion，N4 是 paraconsistent 的）
 | 源头：直接对应双重 realizability stem:[\Vdash^{ + }] 与 stem:[\Vdash^-]，以 strong negation 在公式内编码证伪
 
 | 2Int（Wansing）
@@ -786,23 +788,25 @@ x \land \bigl(x \to (x \prec x)\bigr)
 | 独立路线：基于序对偶与向后回溯语义；stem:[\sim] 不要求直接反例，且不满足 constructible refutation
 |===
 
-将 BiInt 的定理集与 2Int 的证实侧定理集并置，两者互不包含。下面的公式在 BiInt 中有效，但在 2Int 中失效（反例均为单世界模型，取 gap 状态 stem:[v^{ + }(w) = v^-(w) = \emptyset]，第二式另加 stem:[p \in v^{ + }(w)]）：
+对比 BiInt 的定理集和 2Int 的证实侧定理集，两者互不包含。下面的公式在 BiInt 中有效，但在 2Int 中失效（反例都是单世界模型，取 gap 状态 stem:[v^{ + }(w) = v^-(w) = \emptyset]，第二式另加 stem:[p \in v^{ + }(w)]）：
 
 [stem]
 ++++
 p \lor \sim p, \qquad p \to \bigl(q \lor (p \prec q)\bigr)
 ++++
 
-相反，下面的公式在 2Int 中有效（前者由 \eqref{eq:2int-coneg} 与 \eqref{eq:2int-neg} 得 stem:[w \Vdash^{ + } \sim\neg p \iff w \Vdash^- \neg p \iff w \Vdash^{ + } p]，后者由 \eqref{eq:2int-coneg} 与 \eqref{eq:2int-coimp} 得两者均为 stem:[w \Vdash^{ + } p \land w \Vdash^- q]），但在 BiInt 中失效（反例均为两世界链 stem:[w_0 < w_1]：前者取 stem:[V(p) = \{w_1\}] 考察 stem:[w_0]，后者取 stem:[V(p) = V(q) = \{w_1\}] 考察 stem:[w_1]）：
+相反，下面的公式在 2Int 中有效，但在 BiInt 中失效：
 
 [stem]
 ++++
 \sim\neg p \to p, \qquad (p \land \sim q) \to (p \prec q)
 ++++
 
-回头看整条谱系，两条路线的差异恰好映在命名里的两个前缀上。BiInt 中的“Bi”指代数格上的序对偶与 Kripke 时间的向前/向后对称：BiInt 坚持单边真理，把证伪视作“未证实”，为在同一偏序上同时容纳 stem:[\land \dashv \to] 与 stem:[\prec \dashv \lor]，必须允许 stem:[\prec] 回溯过去。这一选择换来了完整的 bi-Heyting algebra 对偶、与拓扑边界及预层 topos 的直接联系，以及与 coroutine 的对应；代价是失去 disjunction property 与 constructible refutation，引发 wBIL 与 sBIL 的分裂，并迫使 cut-free 证明论从平面矢列升级为 display calculus 或 nested sequent。
+在 2Int 中，前者由 \eqref{eq:2int-coneg} 和 \eqref{eq:2int-neg} 得 stem:[w \Vdash^{ + } \sim\neg p \iff w \Vdash^- \neg p \iff w \Vdash^{ + } p]，后者由 \eqref{eq:2int-coneg} 和 \eqref{eq:2int-coimp} 得前后件都等价于 stem:[w \Vdash^{ + } p \text{ 且 } w \Vdash^- q]；而在 BiInt 中，两者都在两世界链 stem:[w_0 < w_1] 上失效——前者取 stem:[V(p) = \{w_1\}] 考察 stem:[w_0]，后者取 stem:[V(p) = V(q) = \{w_1\}] 考察 stem:[w_1]。
 
-Nelson 到 2Int 是一脉相承的，2Int 中的“2”指证实证据与证伪证据的双轨并行（double-barreled / bilateral）：两条关系各自独立地随知识增长而累积，任何联结词都不回头看过去。这一选择保留了普通 cut-free 矢列演算、normalization、disjunction property、constructible refutation 以及直白的“证明–反驳对”计算解释，也不必面对 wBIL 与 sBIL 的分裂；代价是放弃了单一偏序上的伴随对偶性，使弱排中律与 stem:[\leftrightarrow] 替换律失效，代数结构则变为海廷代数上的 twist-structure。两者并无高下之分，只是在构造性逻辑中补全蕴含对偶时，分别取序对偶与 constructible falsity 两条路线的标准答案。
+回顾整条谱系，两条路线的分歧已经写在各自的名称前缀里。BiInt 中的“Bi”指代数格上的序对偶以及 Kripke 可达方向的向前/向后对称：它坚持单边真理，继续把证伪等同于“未证实”；为了在同一偏序上同时容纳 stem:[\land \dashv \to] 和 stem:[\prec \dashv \lor]，stem:[\prec] 必须回溯过去。这样得到的系统保有完整的 bi-Heyting algebra 对偶，与拓扑边界、预层 topos 以及 coroutine 都有直接联系；但同时失去了 disjunction property 和 constructible refutation，局部与全局后承分裂为 wBIL 和 sBIL，cut-free 证明论也不得不脱离平面矢列，转而采用 display calculus 或 nested sequent。
+
+从 Nelson 逻辑到 2Int 则是一脉相承的路线。2Int 中的“2”指证实与证伪证据的双轨并行（double-barreled / bilateral）：两条关系各自随知识增长向前累积，所有联结词都不回溯过去。放弃单一偏序上的伴随对偶性之后，弱排中律和 stem:[\leftrightarrow] 替换律随之失效，代数模型也从 bi-Heyting algebra 变为海廷代数上的 twist-structure；但反过来，普通 cut-free 矢列演算、normalization、disjunction property、constructible refutation 以及以“证明–反驳对”为核心的计算解释都完整保留下来，局部与全局后承也不再分裂。两种设计并无高下之分，只是分别沿着序对偶与 constructible falsity 两条路径补全 co-implication 时的自然归宿。
 
 == 参考文献
 
