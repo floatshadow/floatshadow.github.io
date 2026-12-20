@@ -1,0 +1,662 @@
+= Data Types with Negation：Chu 空间与三值稳定模型语义
+:revdate: 2026-12-19
+:figure-caption: 图
+:xrefstyle: short
+:page-tags: [type-theory, category-theory, logic-programming, chu-spaces, inductive-types]
+:page-excerpt: 围绕 Robert Atkey 关于带否定数据类型的语义构造，从 PEG 语法树与默认推理等动机出发，依次推导 Chu 空间中的构造性证伪、information morphism 的局限、基于逻辑程序 reduct 的混合不动点语义，以及双范畴框架下导出推理原则的障碍。
+
+在 Agda、Coq、Idris 和 Lean 等依赖类型语言中，归纳数据类型是刻画数据结构和归纳谓词的基本工具。定义归纳类型时，构造子给出成员关系的正向证据，而类型检查器强制要求递归类型变量的出现满足 **strict positivity**（严格正性），从而保证定义对应一个协变函子，并存在良定的 initial algebra。一旦在构造子参数里引入否定，把 `not A` 解释为函数类型 stem:[A \to \mathbf{0}] 就会破坏协变性，证明助手也会直接拒绝这个定义。
+
+Robert Atkey 在 MSFP 2022、TYPES 2022 以及 2023 年的博客与讲演中提出了一套 **data types with negation** 的指称语义 cite:[atkey2022msfp,atkey2022types,atkey2023blog,atkey2023repl]：先借助 Chu 空间为否定给出证据相关（**proof-relevant**）的构造性证伪语义，再借鉴逻辑程序中的 well-founded semantics（等价于三值 stable model semantics），通过 reduct 构造嵌套不动点，为任意包含否定的归纳定义建立一致的指称模型。
+
+== 动机：为什么需要在数据类型中引入否定
+
+=== 从 `Even`/`Odd` 到严格正性检查
+
+在常规依赖类型语言里，要定义自然数的偶性谓词，通常借助互归纳（mutual induction）同时定义 `Even` 和 `Odd`：
+
+[source,idris]
+----
+data Nat : Set where
+  zero : Nat
+  succ : Nat → Nat
+
+data Even : Nat → Set where
+  zero    : Even zero
+  succOdd : ∀ {n} → Odd n → Even (succ n)
+
+data Odd : Nat → Set where
+  succEven : ∀ {n} → Even n → Odd (succ n)
+----
+
+直观上看，“stem:[n + 1] 是偶数”等价于“stem:[n] 不是偶数”。如果允许在构造子中直接使用否定算子 `not`，就可以省去辅助类型 `Odd`，直接写作：
+
+[source,idris]
+----
+data Even : Nat → Set where
+  zero : Even zero
+  succ : ∀ {n} → not (Even n) → Even (succ n)
+----
+
+现有的证明助手都会拒绝这一定义。如果按通常的直觉主义否定把 `not A` 定义为 `A → ⊥`，Coq 和 Agda 分别会报出如下错误 cite:[atkey2023repl]：
+
+[source,text]
+----
+-- Coq
+Error: Non strictly positive occurrence of "Even" in
+"forall n : nat, not (Even n) -> Even (S n)".
+
+-- Agda
+Even is not strictly positive, because it occurs to the left of an arrow
+in the type of the constructor succ in the definition of Even.
+----
+
+对 `Even` 来说，还可以用互归纳绕过否定。但在需要刻画“尝试失败后回溯”或“默认规则与例外”的场景里，否定不再只是语法简写。
+
+=== 回溯解析与 Parsing Expression Grammar
+
+考虑上下文无关文法（CFG）与 **Parsing Expression Grammar**（PEG）cite:[ford2004parsing] 的区别。即使两者共享几乎相同的产生式结构，所识别的语言也可能完全不同 cite:[atkey2023repl]：
+
+[stem]
+++++
+\text{CFG: } S ::= aSa \mid aa, \qquad \text{PEG: } S ::= aSa \;/\; aa
+++++
+
+CFG 中的 `|` 是无序选择（unordered choice），产生式 `aSa | aa` 生成所有非空偶数长度的 `a` 串，即 stem:[\mathcal{L}_{\mathrm{CFG}}(S) = \{a^{2k} \mid k \ge 1\}]。相比之下，PEG 中的 `/` 是**有序选择**（ordered choice）：`A / B` 表示“先尝试按 `A` 解析，只有当 `A` 失败时才回溯并尝试按 `B` 解析”。这一语义改动使得 `S ::= aSa / aa` 完整匹配的语言变为非上下文无关语言：
+
+[stem]
+++++
+\mathcal{L}_{\mathrm{PEG}}(S) = \{a^{2^k} \mid k \ge 1\}
+++++
+
+下面直接验证这个反直觉的结论。记 stem:[f(n)] 为 PEG 规则 stem:[S] 在输入串 stem:[a^n] 上成功匹配时消耗的前缀长度（解析失败时无定义）。
+
+* 当 stem:[n = 1] 时，`aSa` 消耗首字符后在空串上调用 stem:[S] 失败，`aa` 长度不足也失败，因此 stem:[f(1)] 无定义。
+* 当 stem:[n = 2] 时，`aSa` 递归调用 stem:[S(a^1)] 失败，有序选择回退到 `aa`，消耗全部两个字符，得到 stem:[f(2) = 2]（完整匹配）。
+* 当 stem:[n \ge 3] 时，`aSa` 消耗首字符后在 stem:[a^{n-1}] 上递归调用 stem:[S]，按归纳假设，该调用成功并消耗 stem:[f(n-1)] 个字符，剩余长度 stem:[r(n-1) = n - 1 - f(n-1)]：
+** 如果 stem:[r(n-1) > 0]，说明至少还剩一个 `a` 供尾部匹配，于是 `aSa` 成功，消耗 stem:[f(n) = f(n-1) + 2]，剩余长度减 1：stem:[r(n) = r(n-1) - 1]；
+** 如果 stem:[r(n-1) = 0]（即 stem:[S] 恰好完整匹配了 stem:[a^{n-1}]），尾部没有剩余的 `a`，导致 `aSa` 失败，于是回退到 `aa`，消耗 stem:[f(n) = 2]，剩余长度重置为 stem:[r(n) = n - 2]。
+
+从任意一次完整匹配 stem:[n = 2^k]（stem:[k \ge 1]）出发：在 stem:[n = 2^k + 1] 处，剩余长度重置为 stem:[(2^k + 1) - 2 = 2^k - 1]；此后输入每增加 1，剩余长度就减少 1，恰好经过 stem:[2^k - 1] 步后再次归零，即在 stem:[n = (2^k + 1) + (2^k - 1) = 2^{k+1}] 处再次达到完整匹配。
+
+现在考虑如何用索引数据类型表示语法树（parse tree），以输入串 stem:[i] 与解析后剩余的后缀 stem:[o] 为索引（`String × String → Set`）。对于 CFG 的无序选择 stem:[S ::= A \mid B]，两条产生式彼此独立，只需写成两个构造子：
+
+[source,idris]
+----
+data S : String × String → Set where
+  prod1 : ∀ {i o} → A(i, o) → S(i, o)
+  prod2 : ∀ {i o} → B(i, o) → S(i, o)
+----
+
+但对于 PEG 的有序选择 stem:[S ::= A / B]，上述定义过于宽松：即使 `A` 能够解析输入 `i`，这个定义仍允许构造 `prod2` 的语法树。为了准确刻画“只有当 `A` 失败时才能使用 `prod2`”，第二个构造子必须携带 `A` 解析失败的证据 cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+[source,idris]
+----
+data S : String × String → Set where
+  prod1 : ∀ {i o} → A(i, o) → S(i, o)
+  prod2 : ∀ {i o} → not (∃ o' . A(i, o')) → B(i, o) → S(i, o)
+----
+
+这里否定内部需要带存在量词 stem:[\exists o'.\, A(i, o')]，而不能写成 `not (A(i, o))`：进入第二分支的前提是 `A` 在输入 `i` 上对任意剩余后缀 stem:[o'] 都无法成功，而不仅仅是无法留下特定的后缀 `o`。一旦文法递归（例如 stem:[S ::= aSa / aa] 中 `A` 自身包含 `S`），`S` 就会出现在 `not` 之下，触发严格正性报错。更一般地说，带否定的数据类型能够直接描述回溯算法的决策轨迹，也能自然表达结构化的错误状态，例如解析错误或 ill-typed 程序 cite:[atkey2023blog,atkey2023repl]。
+
+=== 默认推理与非单调性
+
+另一类典型需求是**默认推理**（default reasoning），即刻画带例外的规则。例如用数据类型表示带免责条款的判定 cite:[atkey2023repl]：
+
+[source,idris]
+----
+data Guilty : Person → Set where
+  murder : ∀ {p} → KilledSomeone p → not (StateApproved p) → Guilty p
+  ...
+
+data StateApproved : Person → Set where
+  driver : ∀ {p} → CarDriver p → StateApproved p
+  ...
+----
+
+这种模式对应的正是逻辑程序里经典的 Tweety 例子 cite:[atkey2022msfp,atkey2023repl]：
+
+[source,prolog]
+----
+flies(X) :- bird(X), not penguin(X).
+bird(tweety).
+----
+
+在 TYPES 2022 的讲演中，这个例子还写作两步链条 `flies(X) :- bird(X), not flightless(X).` 与 `flightless(X) :- penguin(X).` cite:[atkey2023blog]。面对这一程序，问 `tweety` 会不会飞：在经典逻辑和直觉主义逻辑中，答案都是不能推出，因为程序里并未声明 `¬penguin(tweety)`；而在封闭世界假设（closed-world assumption）和直觉下，既然没有任何规则或事实表明 `tweety` 是企鹅，我们就倾向于回答会飞。
+
+这种推理具有**非单调性**（non-monotonicity）：如果在程序里补充一条新事实 `penguin(tweety).`，先前推出的 `flies(tweety)` 就必须撤回。这也说明，带否定的数据类型语义不能只把“增加更多构造子”看作单调扩张。
+
+=== 一致性检验：`Liar` 类型
+
+一旦语言允许在数据类型的递归位置使用否定，就无法回避说谎者悖论（Liar paradox）对应的定义 cite:[atkey2022msfp,atkey2022types,atkey2023blog,atkey2023repl]：
+
+[source,idris]
+----
+data Liar : Set where
+  liar : not Liar → Liar
+----
+
+如果直接按标准直觉主义否定 `not A = A → ⊥` 来理解，构造子 `liar : (Liar → ⊥) → Liar` 搭配解构映射 `unliar : Liar → (Liar → ⊥)`，令 `f = λx. unliar x x : Liar → ⊥`，立刻就能构造出 `f (liar f) : ⊥`（`⊥` 非空），破坏整个逻辑系统的一致性。因此，任何合理的带否定数据类型语义都必须对 `Liar` 给出清晰、无矛盾的解释，而不能导致逻辑不一致。
+
+== 常规（共）归纳类型的语义与否定的两种含义
+
+=== 归纳与共归纳类型的函子语义
+
+为了避免与后文 Chu 空间中的逻辑真假常量混用符号，下文统一约定：在集合范畴 stem:[\mathbf{Set}] 中，用 stem:[\mathbf{1}] 表示单元素集合（终对象），用 stem:[\mathbf{0}] 表示空集（始对象），用 stem:[\neg X \triangleq X \to \mathbf{0}] 表示 stem:[\mathbf{Set}] 中的标准直觉主义否定。
+
+在范畴语义里，非递归类型（乘积、和类型与函数空间）可以在笛卡尔闭范畴（Cartesian Closed Category，CCC）中直接解释，这也是简单类型 stem:[\lambda]-演算与直觉主义命题逻辑的标准语义框架 cite:[lambek1986introduction]。为了给递归的归纳类型与共归纳类型赋予语义，需要在 CCC 的基础上引入函子代数与余代数 cite:[jacobs1997tutorial,rutten2000universal]。
+
+回顾不含否定的一般索引数据类型。一个形如
+
+[stem]
+++++
+\begin{aligned}
+&\mathsf{data}\; D : I \to \mathsf{Set}\; \mathsf{where} \\
+&\quad c_1 : \forall \vec{x}.\, A_1 \to D(\vec{e}_1) \to D(e'_1) \\
+&\quad \;\vdots \\
+&\quad c_n : \forall \vec{x}.\, A_n \to D(\vec{e}_n) \to D(e'_n)
+\end{aligned}
+++++
+
+的定义（其中 stem:[D(\vec{e}_j)] 简记第 stem:[j] 个构造子所有递归参数的乘积），可以翻译为索引集合范畴上的一个多项式（sum-of-products）自函子 stem:[F_D : (I \to \mathbf{Set}) \to (I \to \mathbf{Set})] cite:[atkey2023repl]：
+
+++++
+\begin{equation}\label{eq:poly-functor}
+F_D(X) = \lambda i.\, \coprod_j \bigl(\Sigma \vec{x}.\, A_j \times X(\vec{e}_j) \times (i = e'_j)\bigr)
+\end{equation}
+++++
+
+其中 stem:[\Sigma \vec{x}] 是依赖对（存在类型），stem:[(i = e'_j)] 表示索引相等的类型。这里的 stem:[I \to \mathbf{Set}] 是把每个索引 stem:[i \in I] 映到一个集合的索引集合族范畴，态射是逐点函数族 stem:[(f_i : X(i) \to Y(i))_{i \in I}]。只要构造子满足严格正性，stem:[F_D] 就是协变自函子（不仅作用在对象 stem:[X] 上，也能把态射 stem:[h : X \to Y] 同向地映为 stem:[F_D(h) : F_D(X) \to F_D(Y)]）。
+
+对任意范畴 stem:[\mathcal{C}] 上的协变自函子 stem:[F : \mathcal{C} \to \mathcal{C}]，可以定义两类彼此对偶的代数结构 cite:[jacobs1997tutorial,rutten2000universal]：
+
+* **stem:[F]-algebra 与 initial algebra**：一个 stem:[F]-algebra 是对象 stem:[X]（称为载体）配上一条结构态射 stem:[\alpha : F(X) \to X]，直观上说明“如何把一层构造子求值成 stem:[X] 中的值”。两个 stem:[F]-algebra stem:[(X, \alpha)] 与 stem:[(Y, \beta)] 之间的同态，是满足 stem:[h \circ \alpha = \beta \circ F(h)] 的态射 stem:[h : X \to Y]。所有 stem:[F]-algebra 及其同态构成一个范畴；如果这个范畴存在始对象 stem:[(\mu F, \mathrm{in} : F(\mu F) \to \mu F)]，就称为 initial stem:[F]-algebra。始对象性质意味着：对任意 stem:[(X, \alpha)]，都存在唯一的同态 stem:[\mathrm{fold}(\alpha) : \mu F \to X] 使 <<fig:initial-final>> 左图交换。以自然数 `Nat` 为例，stem:[F(X) = \mathbf{1} + X]，stem:[\mu F = \mathbb{N}]，stem:[\mathrm{in} = [\mathsf{zero}, \mathsf{succ}\]]（余积上的分支余配对态射）；给出一组基例与递推步 stem:[\alpha = [z, s\] : \mathbf{1} + X \to X]，唯一同态 stem:[\mathrm{fold}(\alpha)] 正是 `Nat` 上的迭代子（iterator；配合乘积就能编码原始递归）。在此基础上，把依赖谓词纳入语义（范畴上通过纤维化 fibration 刻画索引谓词族），就可以将唯一同态推广为结构归纳原则 cite:[hermida1998structural]。
+* **stem:[F]-coalgebra 与 final coalgebra**：将上述所有箭头反转，一个 stem:[F]-coalgebra 是对象 stem:[X] 配上一条观测态射 stem:[\gamma : X \to F(X)]，直观上描述“给定一个状态，展开一步能观测到什么”（经典用例包括无穷流、自动机与迁移系统 cite:[rutten2000universal]）。同态 stem:[k : (X, \gamma) \to (Y, \delta)] 是满足 stem:[\delta \circ k = F(k) \circ \gamma] 的态射。如果 stem:[F]-coalgebra 范畴存在终对象 stem:[(\nu F, \mathrm{out} : \nu F \to F(\nu F))]，就称为 final stem:[F]-coalgebra。终对象性质给出唯一的共递归构造子 stem:[\mathrm{unfold}(\gamma) : X \to \nu F] 使 <<fig:initial-final>> 右图交换，并进一步导出共归纳与互模拟（bisimulation，即行为不可区分性）证明原则 cite:[hermida1998structural]。对照 `Nat`，同一个函子 stem:[F(X) = \mathbf{1} + X] 的 final coalgebra stem:[\nu F] 同构于共自然数 stem:[\mathbb{N} \cup \{\infty\}]（允许沿 `succ` 无限展开）；而 stem:[F(X) = A \times X] 的 final coalgebra 则是元素取自 stem:[A] 的无穷流 `Stream A`。
+
+[[fig:initial-final]]
+.Initial stem:[F]-algebra 与 Final stem:[F]-coalgebra 的泛性质交换图
+image::data-types-with-negation/diagram-1.svg[Initial F-algebra 与 Final F-coalgebra 的泛性质交换图, align=center]
+
+由 **Lambek 引理** cite:[lambek1968fixpoint]，无论是 initial algebra 的 stem:[\mathrm{in} : F(\mu F) \to \mu F] 还是 final coalgebra 的 stem:[\mathrm{out} : \nu F \to F(\nu F)]，都是范畴中的同构（例如对 stem:[\mu F]，把 stem:[(F(\mu F), F(\mathrm{in}))] 当作 stem:[F]-algebra，唯一同态 stem:[\mathrm{fold}(F(\mathrm{in})) : \mu F \to F(\mu F)] 就是 stem:[\mathrm{in}] 的逆）。因此在范畴意义下，stem:[\mu F] 和 stem:[\nu F] 分别对应 stem:[F] 的“最小不动点”与“最大不动点”。
+
+在具体构造上，可以把 CCC 中熟悉的二元余积（coproduct）与二元乘积（product）推广为无穷链上的**余极限**（colimit）与**极限**（limit）cite:[atkey2023repl]：
+
+* 由始对象的唯一态射 stem:[! : \mathbf{0} \to F_D(\mathbf{0})] 反复应用协变函子 stem:[F_D]，生成始链（initial chain）：
++
+[stem]
+++++
+\mathbf{0} \longrightarrow F_D(\mathbf{0}) \longrightarrow F_D^2(\mathbf{0}) \longrightarrow F_D^3(\mathbf{0}) \longrightarrow \dots
+++++
++
+当 stem:[F_D] 保持链余极限（有限分支的多项式函子都满足这一条件）时，stem:[\mu F_D] 可由这条链的余极限构造得到，直观上近似为 stem:[\mu F_D \approx \Sigma n.\, F_D^n(\mathbf{0})]，即把每层 stem:[F_D^n(\mathbf{0})] 中的元素与其在下一层 stem:[F_D^{n+1}(\mathbf{0})] 中的像粘合（取商，可视作逐层并集；当构造子含无穷分支时，自然数指标推广为序数）。
+* 对偶地，由终对象的唯一态射 stem:[F_D(\mathbf{1}) \to \mathbf{1}] 反复应用 stem:[F_D]，生成终链（terminal chain）：
++
+[stem]
+++++
+\mathbf{1} \longleftarrow F_D(\mathbf{1}) \longleftarrow F_D^2(\mathbf{1}) \longleftarrow F_D^3(\mathbf{1}) \longleftarrow \dots
+++++
++
+当 stem:[F_D] 保持链极限时，stem:[\nu F_D] 可由这条链的极限构造得到，直观上近似为 stem:[\nu F_D \approx \Pi n.\, F_D^n(\mathbf{1})]，其中 stem:[\Pi] 是依赖函数（全称类型），并要求相邻两层满足相容性条件（第 stem:[n + 1] 层的展开投影回第 stem:[n] 层后与第 stem:[n] 层一致）。
+
+=== 为什么 `not A = A → ⊥` 行不通，以及“否定”的两种含义
+
+把标准直觉主义否定 stem:[\mathrm{not}\, A \triangleq A \to \mathbf{0}]（即类型语法中的 `A → ⊥`）放进 \eqref{eq:poly-functor}，问题立刻出现：函数空间 stem:[(-) \to \mathbf{0}] 是反变的（contravariant）。一旦递归变量 stem:[X] 出现在否定之下，stem:[F_D] 就不再是 stem:[I \to \mathbf{Set}] 上的协变自函子（在集合论意义下，也不是关于证据集合的单调算子），始链、终链以及 initial algebra 与 final coalgebra 都不再良定 cite:[atkey2022types,atkey2023repl]。
+
+先回到一个更根本的问题：我们说 `not A` 时，究竟想表达什么？Atkey 区分了两种不同的含义 cite:[atkey2022msfp,atkey2023repl]：
+
+. **归谬否定**（“这会导致矛盾”）：即标准直觉主义否定 stem:[\mathrm{not}\, A \triangleq A \to \mathbf{0}]。
+. **失败即否定**（“我没有证据相信这件事”）：即逻辑程序中的 negation as failure（又称弱否定）cite:[clark1978negation]，例如 Tweety 例子里因缺少 `penguin(tweety)` 的证据而推出 `flies(tweety)`，以及 PEG 有序选择里因找不到 `A` 的语法树而进入 `B` 分支。
+
+在经典逻辑程序中，第二种否定只返回布尔值（或者三值逻辑中的真、假、未知）。但在依赖类型语言里，我们需要 proof-relevant 的版本：不仅要知道命题“不可证”，还要能够具体构造和传递反驳的证据。这就需要一种同时记录正向证明与负向反驳的语义框架。
+
+== 构造性证伪与 Chu 空间
+
+=== 范畴 stem:[\mathbf{Chu}] 与 Truth Morphism
+
+在 stem:[\mathbf{Chu}] 中，我们用 stem:[\top]、stem:[\bot] 与 stem:[\mathrm{not}] 表示逻辑对象和否定算子，以区别于 stem:[\mathbf{Set}] 中的 stem:[\mathbf{1}]、stem:[\mathbf{0}] 与 stem:[\neg]。
+
+**构造性证伪**（constructive falsity）的核心做法是把每个类型或命题表示成一对集合（或一对 stem:[I]-索引集合族）cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+[stem]
+++++
+A = (A^{ + },\; A^-)
+++++
+
+其中 stem:[A^{ + }] 收集支持 stem:[A] 的正向证据（proof），stem:[A^-] 收集反对 stem:[A] 的负向证据（refutation）。
+
+由此定义范畴 stem:[\mathbf{Chu}]：对象为有序对 stem:[(A^{ + }, A^-)]，从 stem:[A] 到 stem:[B] 的态射称为 **truth morphism**（真值态射），定义为：
+
+++++
+\begin{equation}\label{eq:truth-morph}
+(A^{ + }, A^-) \Rightarrow (B^{ + }, B^-) \;\triangleq\; (A^{ + } \to B^{ + }) \times (B^- \to A^-)
+\end{equation}
+++++
+
+也就是说，逻辑蕴含在正向分量上顺向传递（由 stem:[A] 的证明推出 stem:[B] 的证明），在负向分量上逆向传递（由 stem:[B] 的反驳推出 stem:[A] 的反驳，即逆否律）。如果把一个范畴 stem:[\mathcal{C}] 中所有态射的起点和终点对调（复合顺序也随之反转），就得到**对偶范畴**（opposite category）stem:[\mathcal{C}^{\mathrm{op}}]。因此，stem:[\mathbf{Chu}] 正是乘积范畴 stem:[\mathbf{Set} \times \mathbf{Set}^{\mathrm{op}}]：第一分量沿 stem:[\mathbf{Set}] 向前，第二分量沿 stem:[\mathbf{Set}^{\mathrm{op}}] 向后。
+
+stem:[\mathbf{Set} \times \mathbf{Set}^{\mathrm{op}}] 是 Po-Hsiang Chu 提出的 **Chu 构造**（Chu construction）cite:[chu1978constructing,barr1991autonomous] 的最简特例。对任意带拉回（pullback）的笛卡尔闭范畴（更一般地，对称幺半闭范畴）stem:[\mathcal{C}] 与指定对象 stem:[K]，一般 Chu 空间范畴 stem:[\mathbf{Chu}(\mathcal{C}, K)] 的对象是三元组 stem:[(A^{ + }, A^-, e_A : A^{ + } \times A^- \to K)]（一个由 stem:[K] 赋值的配对矩阵），态射 stem:[(f^{ + }, f^-) : A \to B] 满足形如线性代数伴随算子的配对守恒等式 stem:[e_B(f^{ + }(a^{ + }), b^-) = e_A(a^{ + }, f^-(b^-))]。在逻辑与程序语言语义中，Chu 空间有两类经典应用：取 stem:[K = \mathbf{2}] 时，这一构造把“状态与事件”或“点与性质”的对偶统一起来，常用于并发系统与事件结构建模 cite:[pratt1995chu]；在线性逻辑的博弈语义里，stem:[A^{ + }] 与 stem:[A^-] 分别对应正方策略与反方策略，配对映射 stem:[e_A] 给出对局结果 cite:[lafont1991games]。
+
+回到本文的构造：如果取 stem:[K = \mathbf{0}]，配对映射 stem:[A^{ + } \times A^- \to \mathbf{0}]（等价于 stem:[A^{ + } \to A^- \to \mathbf{0}]）正好表达**一致性条件**（consistency condition），即证明与反驳不能同时存在（只要存在映向空集 stem:[\mathbf{0}] 的映射，定义域就必须为空，因此配对守恒等式对所有 stem:[(a^{ + }, b^-)] 空真成立）；如果把 stem:[K] 进一步取为终对象 stem:[\mathbf{1}]，配对映射变得平凡，就得到了无附加条件的 stem:[\mathbf{Chu} = \mathbf{Chu}(\mathbf{Set}, \mathbf{1}) \cong \mathbf{Set} \times \mathbf{Set}^{\mathrm{op}}]。遵循 Atkey 的处理，我们先在 stem:[\mathbf{Chu}] 中展开构造 cite:[atkey2022msfp,atkey2023repl]；后文会证明，只要底层构造子由合法联结词组成，我们的不动点语义会自动保持一致性。
+
+=== 联结词、量词与基本逻辑性质
+
+在 stem:[\mathbf{Chu}] 中，常量、二元联结词、依赖量词、否定以及普通集合的嵌入直接体现了德摩根对偶（De Morgan duality）cite:[atkey2022types,atkey2023repl]：
+
+++++
+\begin{align}
+\top &\triangleq (\mathbf{1},\; \mathbf{0}), \qquad \bot \triangleq (\mathbf{0},\; \mathbf{1}) \label{eq:chu-units} \\
+(A^{ + }, A^-) \times (B^{ + }, B^-) &\triangleq (A^{ + } \times B^{ + },\; A^- + B^-) \label{eq:chu-prod} \\
+(A^{ + }, A^-) + (B^{ + }, B^-) &\triangleq (A^{ + } + B^{ + },\; A^- \times B^-) \label{eq:chu-coprod} \\
+\Pi x : X.\, A[x] &\triangleq \bigl(\Pi x : X.\, A^{ + }[x],\; \Sigma x : X.\, A^-[x]\bigr) \label{eq:chu-pi} \\
+\Sigma x : X.\, A[x] &\triangleq \bigl(\Sigma x : X.\, A^{ + }[x],\; \Pi x : X.\, A^-[x]\bigr) \label{eq:chu-sigma} \\
+\mathrm{not}\,(A^{ + }, A^-) &\triangleq (A^-,\; A^{ + }) \label{eq:chu-not} \\
+[X] &\triangleq (X,\; X \to \mathbf{0}) \label{eq:chu-embed}
+\end{align}
+++++
+
+每条定义的构造性含义都很直观：要证明合取 stem:[A \times B]，需要同时证明 stem:[A] 和 stem:[B]；要反驳 stem:[A \times B]，只需反驳其中之一。要证明全称命题 stem:[\Pi x : X.\, A[x\]]，需要为每个 stem:[x] 给出证明；反驳全称命题时，只需给出一个反例 stem:[x] 及其反驳证据 stem:[A^-[x\]]。嵌入 \eqref{eq:chu-embed} 把普通集合 stem:[X]（例如相等类型 stem:[x = z] 或已知边关系 stem:[\mathrm{Step}(y, z)]）送入 stem:[\mathbf{Chu}]，以 stem:[X] 自身为证明，以 stem:[\neg X = X \to \mathbf{0}] 为反驳。而否定 \eqref{eq:chu-not} 仅仅是交换证明与反驳。从范畴结构看，在 stem:[\mathbf{Set}^{\mathrm{op}}] 中始对象与终对象互换、乘积与余积互换，因此 \eqref{eq:chu-units}–\eqref{eq:chu-coprod} 正是 stem:[\mathbf{Chu} = \mathbf{Set} \times \mathbf{Set}^{\mathrm{op}}] 中真正的终对象、始对象、乘积与余积。
+
+由 \eqref{eq:chu-units}–\eqref{eq:chu-not}，stem:[\mathbf{Chu}] 具有以下几条关键性质 cite:[atkey2023repl]：
+
+. **严格对合**（involutive）：stem:[\mathrm{not}\,(\mathrm{not}\, A) = A]。
+. **德摩根律**：stem:[\mathrm{not}\,(A \times B) = (\mathrm{not}\, A) + (\mathrm{not}\, B)]，stem:[\mathrm{not}\,(\Sigma x : X.\, A[x\]) = \Pi x : X.\, \mathrm{not}\,(A[x\])]，以及对应的对偶恒等式。
+. **不满足排中律**：从 stem:[\top = (\mathbf{1}, \mathbf{0})] 到 stem:[A + \mathrm{not}\, A = (A^{ + } + A^-,\, A^- \times A^{ + })] 的 truth morphism 需要一对函数 stem:[\mathbf{1} \to A^{ + } + A^-] 与 stem:[A^- \times A^{ + } \to \mathbf{0}]。哪怕 stem:[A] 满足一致性，只要取 stem:[A = (\mathbf{0}, \mathbf{0})]，正向就不存在 stem:[\mathbf{1} \to \mathbf{0}]（对不可判定的嵌入集合 stem:[[X\]]，构造性地也无法给出 stem:[\mathbf{1} \to X + \neg X]）。
+. **不是笛卡尔闭范畴**（not Cartesian closed）：stem:[\mathbf{Chu}] 不是经典逻辑的模型，而是经典线性逻辑（classical linear logic）的模型，即 **stem:[\ast]-autonomous category** cite:[seely1989linear,barr1991autonomous]。在任何 CCC 里，乘积函子 stem:[(-) \times B] 有右伴随（指数对象），因此必须保持始对象 stem:[\bot]；但在 stem:[\mathbf{Chu}] 中，由 \eqref{eq:chu-units} 与 \eqref{eq:chu-prod} 可得
++
+[stem]
+++++
+\bot \times B = (\mathbf{0}, \mathbf{1}) \times (B^{ + }, B^-) = (\mathbf{0} \times B^{ + },\; \mathbf{1} + B^-) \cong (\mathbf{0},\; \mathbf{1} + B^-)
+++++
++
+只要 stem:[B^- \neq \mathbf{0}]，stem:[\mathbf{1} + B^-] 就至少有两个元素，不可能与 stem:[\bot = (\mathbf{0}, \mathbf{1})] 同构，因此 stem:[(-) \times B] 没有右伴随。
+
+[NOTE]
+====
+**为什么对合否定与 CCC 不可兼得？** 在 CCC 中，如果要求由指数诱导的否定 stem:[A \to \bot] 成为对合（即 stem:[A \cong (A \to \bot) \to \bot]），整个范畴会退化为一个预序，同一命题的所有证明彼此相等（即任意两对象间至多有一条态射），从而失去 proof relevance（这一经典结论通常归于 Joyal，见 cite:[lambek1986introduction]）。stem:[\ast]-autonomous category 给出的解法是区分两类联结词：保留 \eqref{eq:chu-prod}–\eqref{eq:chu-coprod} 为 additive 联结词（stem:[\&] 与 stem:[\oplus]），另配一组具有右伴随（线性蕴含 stem:[\multimap]）的 multiplicative 张量积 stem:[\otimes] 以及对偶化对象 stem:[\bot_{\mathrm{lin}}]（使 stem:[A \mapsto (A \multimap \bot_{\mathrm{lin}})] 成为对合对偶的特殊对象）。在 stem:[\mathbf{Chu} = \mathbf{Chu}(\mathbf{Set}, \mathbf{1})] 中，
+[stem]
+++++
+A \otimes B = \bigl(A^{ + } \times B^{ + },\; (A^{ + } \to B^-) \times (B^{ + } \to A^-)\bigr), \qquad
+A \multimap B = \bigl((A^{ + } \to B^{ + }) \times (B^- \to A^-),\; A^{ + } \times B^-\bigr)
+++++
+此时 multiplicative 单位元与对偶化对象都是 stem:[\bot_{\mathrm{lin}} = (\mathbf{1}, \mathbf{1})]，代入后得到 stem:[A \multimap (\mathbf{1}, \mathbf{1}) \cong (A^-, A^{ + }) = \mathrm{not}\, A]。如果换回带一致性条件的 stem:[\mathbf{Chu}(\mathbf{Set}, \mathbf{0})]，multiplicative 单位元变为终对象 stem:[\top = (\mathbf{1}, \mathbf{0})]，对偶化对象变为始对象 stem:[\bot = (\mathbf{0}, \mathbf{1})]，范畴自动满足弱化规则，成为仿射逻辑（affine logic）的模型——这也解释了为什么 Shulman 把对应的构造称为仿射逻辑的 **antithesis translation** cite:[shulman2022affine]。后文构造带否定数据类型时只需要用到 \eqref{eq:chu-units}–\eqref{eq:chu-embed}，不再涉及 stem:[\otimes] 与 stem:[\multimap]。
+====
+
+把命题拆成“证明–反驳对”、并在线性或仿射逻辑下解释构造性否定，这一做法与 David Nelson 的 constructible falsity cite:[nelson1949constructible] 及上述 Shulman 的工作 cite:[shulman2022affine] 直接相关。
+
+=== stem:[\mathbf{Chu}] 中的正性归纳类型与 `Path` 例子
+
+在把否定放进递归定义之前，先看只含正性联结词的归纳类型在 stem:[\mathbf{Chu}] 中如何表现。设函子 stem:[F : (I \to \mathbf{Chu}) \to (I \to \mathbf{Chu})] 仅由 stem:[\top, \bot, \times, { + }, \Pi, \Sigma, [-\]] 构造（不含 `not`）。由于这些运算都不会交叉混合正负分量，stem:[F] 可以完全分离为两个在 stem:[I \to \mathbf{Set}] 上各自独立的协变自函子 cite:[atkey2022msfp,atkey2023repl]：
+
+[stem]
+++++
+F^{ + } : (I \to \mathbf{Set}) \to (I \to \mathbf{Set}), \qquad F^- : (I \to \mathbf{Set}) \to (I \to \mathbf{Set})
+++++
+
+满足 stem:[F(X^{ + }, X^-) = (F^{ + }(X^{ + }),\; F^-(X^-))]。注意，stem:[F^-] 在 stem:[\mathbf{Set}] 上协变，将定义域和像中的箭头同时反转后依然保持同向，因此在 stem:[\mathbf{Set}^{\mathrm{op}}] 上同样协变，从而 stem:[F] 在 stem:[\mathbf{Chu} = \mathbf{Set} \times \mathbf{Set}^{\mathrm{op}}] 上是协变函子。
+
+现在求 stem:[F] 在 stem:[\mathbf{Chu}] 中的 initial algebra。按 \eqref{eq:truth-morph}，一个 stem:[F]-algebra stem:[F(X^{ + }, X^-) \Rightarrow (X^{ + }, X^-)] 由一对态射组成：
+
+[stem]
+++++
+\alpha^{ + } : F^{ + }(X^{ + }) \longrightarrow X^{ + }, \qquad \alpha^- : X^- \longrightarrow F^-(X^-)
+++++
+
+也就是说，stem:[\mathbf{Chu}] 中的一个 stem:[F]-algebra 正是 stem:[\mathbf{Set}] 中的一个 stem:[F^{ + }]-algebra 与一个 stem:[F^-]-coalgebra 的配对。进一步看同态：设 stem:[(\mu F^{ + }, \mathrm{in}^{ + })] 为 initial stem:[F^{ + }]-algebra，stem:[(\nu F^-, \mathrm{out}^-)] 为 final stem:[F^-]-coalgebra；一条从 stem:[(\mu F^{ + }, \nu F^-)] 到 stem:[(X^{ + }, X^-)] 的 truth morphism stem:[(h^{ + }, h^-)] 由 stem:[h^{ + } : \mu F^{ + } \to X^{ + }] 与反向的 stem:[h^- : X^- \to \nu F^-] 构成。stem:[(h^{ + }, h^-)] 是 stem:[\mathbf{Chu}] 中的 stem:[F]-algebra 同态，当且仅当 <<fig:chu-initial>> 中的左右两个方块同时在 stem:[I \to \mathbf{Set}] 中交换：左图恰好是 stem:[F^{ + }]-algebra 同态条件，右图则因为第二分量的箭头在 stem:[\mathbf{Set}^{\mathrm{op}}] 中全部反转，恰好变成 stem:[F^-]-coalgebra 同态条件。因此，要求对任意 stem:[(X^{ + }, X^-, \alpha^{ + }, \alpha^-)] 都存在唯一同态 stem:[(h^{ + }, h^-)]，等价于正向取 initial algebra、负向取 final coalgebra cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+++++
+\begin{equation}\label{eq:chu-initial}
+\mu F = (\mu F^{ + },\; \nu F^-)
+\end{equation}
+++++
+
+[[fig:chu-initial]]
+.stem:[\mathbf{Chu}] 中的 initial stem:[F]-algebra 分解为 stem:[\mathbf{Set}] 中的 initial stem:[F^{ + }]-algebra 与 final stem:[F^-]-coalgebra
+image::data-types-with-negation/diagram-2.svg[Chu 中的 initial F-algebra 分解交换图, align=center]
+
+从语义上看，\eqref{eq:chu-initial} 十分自然：一个归纳谓词的证明必须是有限、良基的推导树（stem:[\mu F^{ + }]），而要反驳这个归纳谓词，即使搜索空间存在无穷回路，反驳证据也只需表明无论怎样展开都永远无法到达基例，因此反驳是共归纳的（stem:[\nu F^-]）。
+
+有向图的可达路径谓词 `Path` 清楚地展现了这种混合结构 cite:[atkey2022msfp,atkey2023repl]：
+
+[source,idris]
+----
+data Path : Node × Node → Set where
+  stop : ∀ x → Path(x, x)
+  step : ∀ x y z → Path(x, y) → Step(y, z) → Path(x, z)
+----
+
+按照 \eqref{eq:poly-functor} 与 \eqref{eq:chu-units}–\eqref{eq:chu-embed} 将其翻译为 stem:[\mathbf{Chu}] 中的函子并分离正负分量：
+
+++++
+\begin{align}
+F_{\mathrm{Path}}(X)(x, z) &= [x = z] + \bigl(\Sigma y.\, X(x, y) \times [\mathrm{Step}(y, z)]\bigr) \nonumber \\
+F_{\mathrm{Path}}^{ + }(X^{ + })(x, z) &= (x = z) + \bigl(\Sigma y.\, X^{ + }(x, y) \times \mathrm{Step}(y, z)\bigr) \label{eq:path-pos} \\
+F_{\mathrm{Path}}^-(X^-)(x, z) &= \neg(x = z) \times \bigl(\Pi y.\, X^-(x, y) + \neg\mathrm{Step}(y, z)\bigr) \label{eq:path-neg}
+\end{align}
+++++
+
+代入 \eqref{eq:chu-initial} 得到 stem:[\mathrm{Path} = (\mu F_{\mathrm{Path}}^{ + },\; \nu F_{\mathrm{Path}}^-)]。其中：
+
+* 正向分量 stem:[\mu F_{\mathrm{Path}}^{ + }(x, z)] 是从 stem:[x] 到 stem:[z] 的所有有限长度路径；
+* 负向分量 stem:[\nu F_{\mathrm{Path}}^-(x, z)] 是 stem:[z] 从 stem:[x] 不可达的共归纳证据：首先 stem:[x \neq z]；其次对任意中间节点 stem:[y]，要么不存在有向边 stem:[\mathrm{Step}(y, z)]，要么可以共归纳地继续反驳 stem:[\mathrm{Path}(x, y)]。即便图中包含指向 stem:[z] 的环路，共归纳反驳依然可以沿着环路无限展开，证明 stem:[x] 永远无法到达 stem:[z]。
+
+== 信息态射、Reduct 与混合不动点语义
+
+=== 障碍与第一次尝试：信息态射范畴 stem:[\mathbf{Chu}^i]
+
+回到带有否定的数据类型。尽管我们引入了 stem:[\mathbf{Chu}] 并把否定简化为交换正负分量，但检查 \eqref{eq:truth-morph} 中的态射方向就会发现，否定在 stem:[\mathbf{Chu}] 上仍然是反变的：
+
+[stem]
+++++
+\mathrm{not} : \mathbf{Chu}^{\mathrm{op}} \longrightarrow \mathbf{Chu}
+++++
+
+如果 stem:[(f^{ + }, f^-) : (A^{ + }, A^-) \Rightarrow (B^{ + }, B^-)]，那么 stem:[f^{ + } : A^{ + } \to B^{ + }]、stem:[f^- : B^- \to A^-]，交换分量后得到的态射方向是 stem:[(B^-, B^{ + }) \Rightarrow (A^-, A^{ + })]。因此，带有否定的数据类型在 stem:[\mathbf{Chu}] 上依然不是协变自函子——单靠 stem:[\mathbf{Chu}] 还没有解决否定带来的反变问题。
+
+解决反变性的第一个直接想法，是换一种态射。构造新范畴 stem:[\mathbf{Chu}^i]，对象与 stem:[\mathbf{Chu}] 完全相同，都是 stem:[(A^{ + }, A^-)]，但态射在正负两个分量上同时向前 cite:[atkey2022msfp,atkey2023repl]：
+
+++++
+\begin{equation}\label{eq:info-morph}
+(A^{ + }, A^-) \xRightarrow{\;i\;} (B^{ + }, B^-) \;\triangleq\; (A^{ + } \to B^{ + }) \times (A^- \to B^-)
+\end{equation}
+++++
+
+这种态射称为 **information morphism**（信息态射），表达正向证据与负向证据的同步增长或并行变换（范畴上就是 stem:[\mathbf{Set} \times \mathbf{Set}]，始对象为代表“一无所知”的 stem:[\bot_i \triangleq (\mathbf{0}, \mathbf{0})]，与 stem:[\mathbf{Chu}] 中代表“假”的始对象 stem:[\bot = (\mathbf{0}, \mathbf{1})] 不同）。
+
+在 stem:[\mathbf{Chu}^i] 中，\eqref{eq:chu-units}–\eqref{eq:chu-not} 列出的全部联结词（以及对递归变量而言为常量的集合嵌入 \eqref{eq:chu-embed}）都是协变的，否定也不例外：
+
+[stem]
+++++
+\mathrm{not} : \mathbf{Chu}^i \longrightarrow \mathbf{Chu}^i
+++++
+
+于是任何带否定的数据类型都会导出一个 stem:[I \to \mathbf{Chu}^i] 上的协变自函子 stem:[F(X^{ + }, X^-) = (F^{ + }(X^{ + }, X^-),\; F^-(X^{ + }, X^-))]，从而可以直接在 stem:[\mathbf{Chu}^i] 中求 initial algebra：
+
+[stem]
+++++
+\mu^i F = \mu^i(X^{ + }, X^-).\;\bigl(F^{ + }(X^{ + }, X^-),\; F^-(X^{ + }, X^-)\bigr)
+++++
+
+这个方案对所有带否定的数据类型都成立，却会给出“错误”的答案 cite:[atkey2022msfp,atkey2023repl]。因为 stem:[\mathbf{Chu}^i = \mathbf{Set} \times \mathbf{Set}] 两个分量同向协变，对可分离函子 stem:[F]，initial algebra 直接分裂为 stem:[(\mu F^{ + }, \mu F^-)]——问题正出在负向分量只能取最小不动点 stem:[\mu]，而不是最大不动点 stem:[\nu]。哪怕对完全不含否定的 `Path`，\eqref{eq:path-neg} 在 stem:[\mu^i F] 下给出的负向分量也是 cite:[atkey2023repl]：
+
+[stem]
+++++
+(\mu^i F_{\mathrm{Path}})^- = \mu X.\, \lambda(x, z).\, \neg(x = z) \times \bigl(\Pi y.\, X(x, y) + \neg\mathrm{Step}(y, z)\bigr)
+++++
+
+这意味着只有当所有逆向进入 stem:[z] 的路径都在有限步内终止且不经过 stem:[x] 时，才能反驳 stem:[\mathrm{Path}(x, z)]。看一个只有两个节点的反例就能发现问题：令节点集为 stem:[\{x, z\}]，图上只有一条自环边 stem:[\mathrm{Step}(z, z)]，不存在从 stem:[x] 到 stem:[z] 的边。因此 stem:[z] 从 stem:[x] 不可达；但在 stem:[(\mu^i F_{\mathrm{Path}})^-(x, z)] 中，因为 stem:[\mathrm{Step}(z, z)] 成立，在 stem:[y = z] 处只能选择左支，要求先给出一个结构上严格更小的 stem:[X(x, z)] 证明，而这不可能完成，结果 stem:[(\mu^i F_{\mathrm{Path}})^-(x, z) = \mathbf{0}]，连孤立自环的不可达性都无法反驳。同样地，对于无基例的正递归类型 `data NoBaseCase where rec : NoBaseCase → NoBaseCase`，stem:[\mu^i F] 会给出 stem:[(\mathbf{0}, \mathbf{0})]，无法反驳一个空的归纳类型。对照逻辑程序语义，stem:[\mu^i F] 对应的是沿信息增长方向直接求最小不动点的 Kripke–Kleene 语义，无法证伪仅靠正环路自我支撑、没有良基推导的命题集合（unfounded set）。
+
+=== 核心构造：借用逻辑程序的 Reduct 分离正负依赖
+
+这个反例说明了问题所在：对递归变量的正出现，我们希望保留 stem:[\mathbf{Chu}] 中的混合 initial algebra stem:[(\mu, \nu)]，从而可以共归纳地反驳正循环；对递归变量的负出现，我们则希望沿 stem:[\mathbf{Chu}^i] 中的信息增长逐阶段迭代。
+
+这一分离思路直接源自 stable model semantics 中 Gelfond 与 Lifschitz 提出的逻辑程序 **reduct** cite:[gelfond1988stable,atkey2022msfp,atkey2023repl]。给定一个带否定的数据类型定义，我们先把定义体中递归类型变量的正出现（位于偶数层 `not` 之下）和负出现（位于奇数层 `not` 之下）区分成两个独立参数：用 stem:[X] 占据正出现位置，用 stem:[Y] 占据负出现位置。按结构归纳，构造子体翻译为一个双参数算子 stem:[\widehat{F}(Y, X)]：
+
+* 递归变量自身翻译为 stem:[\widehat{\mathrm{Var}}(Y, X) \triangleq X]；
+* 否定算子同时交换两个参数和两个分量：stem:[\widehat{\mathrm{not}\, E}(Y, X) \triangleq \mathrm{not}\bigl(\widehat{E}(X, Y)\bigr)]（例如 stem:[\widehat{\mathrm{not}\,\mathrm{Var}}(Y, X) = \mathrm{not}(\widehat{\mathrm{Var}}(X, Y)) = \mathrm{not}\, Y = (Y^-, Y^{ + })]）；
+* 其余联结词（stem:[\top, \bot, \times, { + }, \Pi, \Sigma, [-\]]）逐点应用 \eqref{eq:chu-units}–\eqref{eq:chu-embed}。
+
+按结构归纳可以验证：stem:[\widehat{F}(Y, X)] 的正向分量只依赖 stem:[X^{ + }] 和 stem:[Y^-]，负向分量只依赖 stem:[Y^{ + }] 和 stem:[X^-]，而且在 stem:[\mathbf{Set}] 中对四个分量全都是协变的（下文对两分量统一按“正分量在前、负分量在后”排列）。固定一个 stem:[Y = (Y^{ + }, Y^-) : I \to \mathbf{Chu}]，视作当前的 **stage of knowledge**（知识阶段，即已经确立的证明集合 stem:[Y^{ + }] 与反驳集合 stem:[Y^-]），就得到 stem:[F] 关于 stem:[Y] 的 reduct stem:[F_{/Y}] cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+++++
+\begin{equation}\label{eq:reduct}
+F_{/Y}(X^{ + }, X^-) \;\triangleq\; \widehat{F}(Y, X) \;=\; \lambda i.\,\bigl(F^{ + }(X^{ + }, Y^-)\, i,\;\; F^-(Y^{ + }, X^-)\, i\bigr)
+\end{equation}
+++++
+
+下面分内、外两层检查 \eqref{eq:reduct} 的函子性：
+
+. **内层**（固定 stem:[Y]，对 stem:[X] 在 stem:[\mathbf{Chu}] 中求不动点）：在 stem:[F_{/Y}] 中，正向只含 stem:[X^{ + }]、负向只含 stem:[X^-]，stem:[F_{/Y}] 是 stem:[I \to \mathbf{Chu}] 上的可分离协变自函子。由 \eqref{eq:chu-initial}，stem:[F_{/Y}] 在 stem:[\mathbf{Chu}] 中的 initial algebra 存在，且直接等于
++
+[stem]
+++++
+\mu(F_{/Y}) = \bigl(\mu X^{ + }.\, F^{ + }(X^{ + }, Y^-),\;\; \nu X^-.\, F^-(Y^{ + }, X^-)\bigr)
+++++
+. **外层**（让 stem:[Y] 沿 stem:[\mathbf{Chu}^i] 变化）：设有 information morphism stem:[(g^{ + }, g^-) : Y_1 \xRightarrow{i} Y_2]，即 stem:[g^{ + } : Y_1^{ + } \to Y_2^{ + }] 且 stem:[g^- : Y_1^- \to Y_2^-]。简记 stem:[M_k \triangleq \mu X^{ + }.\, F^{ + }(X^{ + }, Y_k^-)] 与 stem:[N_k \triangleq \nu X^-.\, F^-(Y_k^{ + }, X^-)]（stem:[k \in \{1, 2\}]）。由于 stem:[F^{ + }] 对第二参数协变、stem:[F^-] 对第一参数协变，stem:[g^-] 和 stem:[g^{ + }] 分别诱导出两条自然变换（natural transformation，即对任意对象 stem:[X] 逐点给出态射、且与函子映射交换的一族态射；下式沿用“对象兼表恒等态射”的简写）：
++
+[stem]
+++++
+\eta^{ + }_X = F^{ + }(X, g^-) : F^{ + }(X, Y_1^-) \longrightarrow F^{ + }(X, Y_2^-), \qquad
+\eta^-_X = F^-(g^{ + }, X) : F^-(Y_1^{ + }, X) \longrightarrow F^-(Y_2^{ + }, X)
+++++
++
+容易让人犹豫的地方在于：既然 stem:[\nu] 是取 final coalgebra，会不会反转 stem:[g^{ + }] 的方向？并不会：stem:[\mu] 和 stem:[\nu] 对函子都是协变的，具体可由 <<fig:reduct-func>> 中的两个交换图直接验证：
+** 对 stem:[\mu]（左图）：把 stem:[\eta^{ + }_{M_2}] 复合到 stem:[\mathrm{in}_2 : F^{ + }(M_2, Y_2^-) \to M_2] 之前，就使 stem:[M_2] 成为一个 stem:[F^{ + }(-, Y_1^-)]-algebra；由 stem:[M_1] 的 initial algebra 泛性质，存在唯一的同态 stem:[m : M_1 \to M_2]；
+** 对 stem:[\nu]（右图）：把 stem:[\eta^-_{N_1}] 复合到 stem:[\mathrm{out}_1 : N_1 \to F^-(Y_1^{ + }, N_1)] 之后，就使 stem:[N_1] 成为一个 stem:[F^-(Y_2^{ + }, -)]-coalgebra；由 stem:[N_2] 的 final coalgebra 泛性质，同样得到从阶段 1 指向阶段 2 的唯一同态 stem:[n : N_1 \to N_2]。
+
+[[fig:reduct-func]]
+.stem:[\mu(F_{/-})] 沿 information morphism stem:[(g^{ + }, g^-) : Y_1 \xRightarrow{i} Y_2] 的两分量协变性交换图
+image::data-types-with-negation/diagram-3.svg[reduct 函子在 Chu^i 中的协变性交换图, align=center]
+
+因此 stem:[(m, n) : (M_1, N_1) \xRightarrow{i} (M_2, N_2)] 是一条合法的 information morphism（而 stem:[\eta^{ + }, \eta^-] 的自然性与初始/终同态的唯一性保证了 stem:[\mu(F_{/-})] 保持恒等态射与复合），由此得到 stem:[I \to \mathbf{Chu}^i] 上的协变自函子 stem:[\mu(F_{/-}) : (I \to \mathbf{Chu}^i) \to (I \to \mathbf{Chu}^i)]。再对这个自函子求 stem:[\mathbf{Chu}^i] 中的 initial algebra，就得到了带否定数据类型 stem:[D] 的完整语义 cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+++++
+\begin{equation}\label{eq:neg-semantics}
+D \;\triangleq\; \mu^i Y.\; \mu(F_{/Y})
+\;=\; \mu^i(Y^{ + }, Y^-).\;\bigl(\mu X^{ + }.\, F^{ + }(X^{ + }, Y^-),\;\; \nu X^-.\, F^-(Y^{ + }, X^-)\bigr)
+\end{equation}
+++++
+
+从迭代过程来看，\eqref{eq:neg-semantics} 逐阶段积累知识 cite:[atkey2022types]：
+
+* 第 0 阶段取信息最少的 stem:[Y_0 = (\mathbf{0}, \mathbf{0})]，此时没有任何已知证明或已知反驳；
+* 第 stem:[k + 1] 阶段把第 stem:[k] 阶段已确立的反驳 stem:[Y_k^-] 当作负向前提，归纳地推导出所有可得的正向证明 stem:[Y_{k+1}^{ + } = \mu X^{ + }.\, F^{ + }(X^{ + }, Y_k^-)]；同时把已确立的证明 stem:[Y_k^{ + }] 固定下来，共归纳地推导出所有可得的反驳 stem:[Y_{k+1}^- = \nu X^-.\, F^-(Y_k^{ + }, X^-)]；
+* 沿着 information morphism 链 stem:[Y_0 \xRightarrow{i} Y_1 \xRightarrow{i} Y_2 \xRightarrow{i} \dots] 取余极限，就得到最终语义 stem:[D]。需要说明的是，即使构造子只含有限分支，内层 stem:[\nu] 产生的无穷流也会使外层函子不再保持可数链余极限（只对大于 stem:[\aleph_0] 的正则基数 stem:[\kappa] 保持 stem:[\kappa]-过滤余极限，即 stem:[\kappa]-accessible），因此在最一般情形下，链的指标需要延伸到超穷序数，但外层 initial algebra 在 stem:[\mathbf{Set}] 中始终存在。
+
+=== 保守性与一致性验证
+
+在进入具体例子之前，先验证 \eqref{eq:neg-semantics} 的两条基本性质。
+
+第一条是**对正性归纳类型的保守性**。如果定义中完全不含 `not`，那么 stem:[F^{ + }(X^{ + }, Y^-)] 不依赖 stem:[Y^-]，stem:[F^-(Y^{ + }, X^-)] 不依赖 stem:[Y^{ + }]，外层函子 stem:[\mu(F_{/-})] 是常值函子，迭代一步就收敛到 stem:[(\mu F^{ + }, \nu F^-)]，与 \eqref{eq:chu-initial} 完全重合。
+
+第二条是**一致性保持**：即使在未预先附加一致性条件的 stem:[\mathbf{Chu}] 中按 \eqref{eq:neg-semantics} 构造，得到的 stem:[D = (D^{ + }, D^-)] 仍自动满足 stem:[\forall i.\, D^{ + }(i) \times D^-(i) \to \mathbf{0}]，不会出现同一索引既有证明又有反驳的矛盾。证明分三步：
+
+. 按联结词的语法结构归纳可以验证，如果 stem:[X] 和 stem:[Y] 都满足一致性，那么 stem:[F_{/Y}(X) = (F^{ + }(X^{ + }, Y^-),\, F^-(Y^{ + }, X^-))] 也满足一致性（对 stem:[\top = (\mathbf{1}, \mathbf{0})]、stem:[\bot = (\mathbf{0}, \mathbf{1})]、stem:[A \times B]、stem:[A + B]、stem:[\Sigma/\Pi]、stem:[[S\] = (S, S \to \mathbf{0})] 以及交换分量的 stem:[\mathrm{not}]，都可以逐条直接消去到 stem:[\mathbf{0}]）。
+. 固定一致的 stem:[Y]，记 stem:[R^- \triangleq \nu X^-.\, F^-(Y^{ + }, X^-)]，并定义索引族 stem:[Q(i) \triangleq (R^-(i) \to \mathbf{0})]。由定义，stem:[(Q, R^-)] 满足一致性（映射为 stem:[\lambda(f, q).\, f(q)]）。于是第一步对一致的 stem:[(Q, R^-)] 与 stem:[Y] 给出一族映射 stem:[c_i : F^{ + }(Q, Y^-)_i \times F^-(Y^{ + }, R^-)_i \to \mathbf{0}]。由此可以直接定义 stem:[F^{ + }(-, Y^-)]-algebra 结构 stem:[\alpha_i : F^{ + }(Q, Y^-)_i \to Q(i)] 为 stem:[\alpha_i(u) \triangleq \lambda q.\, c_i(u, \mathrm{out}(q))]。由 initial algebra 的泛性质，唯一同态 stem:[\mathrm{fold}(\alpha)] 的类型恰好是 stem:[\forall i.\, (\mu X^{ + }.\, F^{ + }(X^{ + }, Y^-))_i \to (R^-(i) \to \mathbf{0})]，直接证得 stem:[\mu(F_{/Y})] 满足一致性。
+. 从一致的 stem:[Y_0 = (\mathbf{0}, \mathbf{0})] 出发，后继阶段由第二步保持一致。对自然数链取余极限时，任意一对 stem:[(p, q) \in Y_\omega^{ + }(i) \times Y_\omega^-(i)] 一定分别来自某两个有限阶段 stem:[m, n]，沿链上的 information morphism 一起推进到阶段 stem:[\max(m, n)]，就能由该阶段的一致性导出 stem:[\mathbf{0}]；推广到任意超穷极限序数 stem:[\lambda] 完全同理。
+
+=== 退化到 stem:[\mathbf{Bool}]：三值稳定模型语义与 Bilattice
+
+如果把 \eqref{eq:neg-semantics} 中的底层范畴从 stem:[\mathbf{Set}] 退化为布尔值偏序集 stem:[\mathbf{Bool} = \{0 < 1\}]（以 stem:[a \le b] 为唯一态射的偏序范畴），并加上一致性条件 stem:[\neg(A^{ + } \land A^-)]，就精确还原了逻辑程序中的三值稳定模型语义；Przymusinski 证明三值稳定模型语义与 well-founded semantics 等价 cite:[przymusinski1990wellfounded,vangelder1991wellfounded,atkey2022msfp,atkey2022types,atkey2023repl]。
+
+满足一致性的布尔对共有三个元素：真 stem:[\mathbf{t} = (1, 0)]、假 stem:[\mathbf{f} = (0, 1)] 与未知 stem:[\mathbf{u} = (0, 0)]（如果不加一致性限制，还多出矛盾值 stem:[(1, 1)]，构成 Belnap 四值逻辑）。两类态射恰好退化为 **bilattice** 理论中的两条经典偏序 cite:[ginsberg1986multivalued,fitting2020bilattice]：
+
+* stem:[\mathbf{Chu}] 中的 truth morphism（stem:[A^{ + } \le B^{ + }] 且 stem:[B^- \le A^-]）退化为真值序（truth order）stem:[\mathbf{f} <_t \mathbf{u} <_t \mathbf{t}]；
+* stem:[\mathbf{Chu}^i] 中的 information morphism（stem:[A^{ + } \le B^{ + }] 且 stem:[A^- \le B^-]）退化为知识序（information / knowledge order）stem:[\mathbf{u} <_k \mathbf{t}] 且 stem:[\mathbf{u} <_k \mathbf{f}]。
+
+接下来检查 \eqref{eq:neg-semantics} 在 stem:[\mathbf{Bool}] 下如何与经典的 Gelfond–Lifschitz 交替不动点算子重合。此时索引族 stem:[I \to \mathbf{Bool}] 就是原子集合的子集 stem:[S \subseteq I]。记补集为 stem:[\overline{S}]，定义反单调算子 stem:[\Gamma(S) \triangleq \mu X.\, F^{ + }(X, \overline{S})]，即假设所有不在 stem:[S] 中的原子都可被否定时能正推导出的最小集合。由于 stem:[F^-] 由 \eqref{eq:chu-units}–\eqref{eq:chu-embed} 构造，正是 stem:[F^{ + }] 的德摩根对偶，对任意 stem:[Y^{ + }, X^-] 都有：
+
+[stem]
+++++
+F^-(Y^{ + }, X^-) = \overline{F^{ + }(\overline{X^-},\; \overline{Y^{ + }})}
+++++
+
+对任意单调算子 stem:[G] 与其德摩根对偶 stem:[G^\partial(Z) = \overline{G(\overline{Z})}]，取补集反转集合包含序，把预不动点 stem:[G(X) \subseteq X] 变成后不动点 stem:[\overline{X} \subseteq G^\partial(\overline{X})]，因此由 Knaster–Tarski 定理 cite:[tarski1955lattice]，最小不动点取补即为最大不动点：stem:[\nu Z.\, G^\partial(Z) = \overline{\mu X.\, G(X)}]。代入后得到：
+
+++++
+\begin{equation}\label{eq:bool-collapse}
+\mu X^{ + }.\, F^{ + }(X^{ + }, Y^-) = \Gamma(\overline{Y^-}), \qquad
+\nu X^-.\, F^-(Y^{ + }, X^-) = \overline{\mu X^{ + }.\, F^{ + }(X^{ + }, \overline{Y^{ + }})} = \overline{\Gamma(Y^{ + })}
+\end{equation}
+++++
+
+\eqref{eq:bool-collapse} 的两项分别对应 well-founded 迭代中“必然为真”与“必然为假”的更新步：以 stem:[Y_0 = (\emptyset, \emptyset)] 起步，每轮先根据已判假的原子 stem:[Y^-] 推出更多必然为真的原子；同时把一切尚未证真的原子（stem:[\overline{Y^{ + }}]）暂且当作可否定，算出可能为真的最宽松上界 stem:[\Gamma(Y^{ + })]，连在这个最宽松假设下仍推不出的原子 stem:[\overline{\Gamma(Y^{ + })}] 就必然为假。这正是 Przymusinski 与 Van Gelder 等人的三值稳定模型 / well-founded 语义 cite:[przymusinski1990wellfounded,vangelder1991wellfounded]。Atkey 的工作通过 Chu 空间中的共归纳反驳 stem:[\nu X^-.\, F^-(Y^{ + }, X^-)]，把这一原本建立在布尔补集上的经典不动点刻画提升为构造性、proof-relevant 的集合语义 cite:[atkey2023blog]。
+
+== 典型例子的语义演算
+
+下面把前文提到的核心例子逐一代入 \eqref{eq:neg-semantics}，观察不同递归结构（负自指、正自指、索引分层负递归、默认推理以及 PEG）的计算结果。
+
+=== 说谎者类型 `Liar`
+
+回顾定义 `data Liar : Set where liar : not Liar → Liar`。对应的算子为 stem:[F(X) = \mathrm{not}\, X]，分离正负依赖后：
+
+[stem]
+++++
+F^{ + }(X^{ + }, Y^-) = Y^-, \qquad F^-(Y^{ + }, X^-) = Y^{ + }
+++++
+
+两者都不含内层变量 stem:[X^{ + }, X^-]，所以内层不动点平凡，代入 \eqref{eq:neg-semantics} 得到 cite:[atkey2022msfp,atkey2022types,atkey2023repl]：
+
+[stem]
+++++
+\mathrm{Liar}
+= \mu^i (Y^{ + }, Y^-).\;\bigl(\mu X^{ + }.\, Y^-,\; \nu X^-.\, Y^{ + }\bigr)
+= \mu^i (Y^{ + }, Y^-).\;(Y^-,\; Y^{ + })
+\cong (\mathbf{0},\; \mathbf{0})
+++++
+
+从 stem:[Y_0 = (\mathbf{0}, \mathbf{0})] 出发，一步就得到 stem:[Y_1 = (\mathbf{0}, \mathbf{0})]，迭代直接到达不动点。因此 `Liar` 既没有证明，也没有反驳（对应三值逻辑中的“未知”stem:[\mathbf{u}]），不会引发逻辑矛盾。
+
+=== 无基例的正自指 `NoBaseCase`
+
+与 `Liar` 相对的是不含否定的空递归类型 cite:[atkey2022msfp,atkey2023repl]：
+
+[source,idris]
+----
+data NoBaseCase : Set where
+  rec : NoBaseCase → NoBaseCase
+----
+
+此时 stem:[F(X) = X]，即 stem:[F^{ + }(X^{ + }, Y^-) = X^{ + }]、stem:[F^-(Y^{ + }, X^-) = X^-]，完全不依赖 stem:[Y]。代入 \eqref{eq:neg-semantics}：
+
+[stem]
+++++
+\mathrm{NoBaseCase}
+= \mu^i (Y^{ + }, Y^-).\;\bigl(\mu X^{ + }.\, X^{ + },\; \nu X^-.\, X^-\bigr)
+\cong (\mathbf{0},\; \mathbf{1}) = \bot
+++++
+
+对于恒等函子 stem:[\mathrm{Id}(X) = X]，代数与余代数都是自映射 stem:[\alpha : X \to X]：空集 stem:[\mathbf{0}] 到任意 stem:[(X, \alpha)] 有唯一的空函数同态，所以 stem:[\mu \mathrm{Id} = \mathbf{0}]；任意 stem:[(X, \gamma)] 到单元素集 stem:[\mathbf{1}] 有唯一的常值函数同态，所以 stem:[\nu \mathrm{Id} = \mathbf{1}]。因此 `NoBaseCase` 没有证明，但在外延上恰有一条反驳（所有沿 `rec` 无限展开的反驳流彼此互模拟，在 stem:[\mathbf{Set}] 中不可区分）cite:[atkey2022msfp,atkey2023repl]。
+
+对比这两个最简自指例子，可以看出 \eqref{eq:neg-semantics} 与朴素方案 stem:[\mu^i F] 的核心区别：
+
+[cols="1,2,2,2", options="header"]
+|===
+| 数据类型 | 递归结构 | 朴素方案 stem:[\mu^i F] | Reduct 语义 stem:[\mu^i Y.\, \mu(F_{/Y})]
+
+| `NoBaseCase`
+| 正自指（stem:[F(X) = X]）
+| stem:[(\mathbf{0}, \mathbf{0})]（无法反驳）
+| stem:[(\mathbf{0}, \mathbf{1})]（无证明，有唯一外延反驳）
+
+| `Liar`
+| 负自指（stem:[F(X) = \mathrm{not}\, X]）
+| stem:[(\mathbf{0}, \mathbf{0})]（未知）
+| stem:[(\mathbf{0}, \mathbf{0})]（无证明，无反驳）
+|===
+
+=== 用否定定义的 `Even`
+
+回到开篇的 `Even`：
+
+[source,idris]
+----
+data Even : Nat → Set where
+  zero : Even zero
+  succ : ∀ {n} → not (Even n) → Even (succ n)
+----
+
+写成索引函子 stem:[F(X) = \lambda\{\,\mathsf{zero} \mapsto \top;\; \mathsf{succ}\, n \mapsto \mathrm{not}\,(X\, n)\,\}]，正负分量分别为 cite:[atkey2022msfp,atkey2023repl]：
+
+[stem]
+++++
+\begin{aligned}
+F^{ + }(X^{ + }, Y^-) &= \lambda\{\,\mathsf{zero} \mapsto \mathbf{1};\; \mathsf{succ}\, n \mapsto Y^-\, n\,\} \\
+F^-(Y^{ + }, X^-) &= \lambda\{\,\mathsf{zero} \mapsto \mathbf{0};\; \mathsf{succ}\, n \mapsto Y^{ + }\, n\,\}
+\end{aligned}
+++++
+
+两式同样不含内层变量 stem:[X^{ + }, X^-]，因此 \eqref{eq:neg-semantics} 化简为：
+
+[stem]
+++++
+\mathrm{Even} = \mu^i(Y^{ + }, Y^-).\;\bigl(
+  \lambda\{\,\mathsf{zero} \mapsto \mathbf{1};\; \mathsf{succ}\, n \mapsto Y^-\, n\,\},\;\;
+  \lambda\{\,\mathsf{zero} \mapsto \mathbf{0};\; \mathsf{succ}\, n \mapsto Y^{ + }\, n\,\}
+\bigr)
+++++
+
+逐阶段追踪从 stem:[Y_0 = (\lambda n.\,\mathbf{0},\; \lambda n.\,\mathbf{0})] 开始的迭代过程：
+
+* 第 1 阶段：stem:[Y_1^{ + }(0) = \mathbf{1}]（证明 `Even 0`），其余分量仍为 stem:[\mathbf{0}]；
+* 第 2 阶段：stem:[Y_2^{ + }(0) = \mathbf{1}]，同时 stem:[Y_2^-(1) = Y_1^{ + }(0) = \mathbf{1}]（反驳 `Even 1`）；
+* 第 3 阶段：stem:[Y_3^{ + }(2) = Y_2^-(1) = \mathbf{1}]（证明 `Even 2`），同时保留之前的证明与反驳；
+* 第 stem:[k] 阶段：对所有 stem:[n < k]，偶数获得证明（stem:[\mathbf{1}]），奇数获得反驳（stem:[\mathbf{1}]）。
+
+取余极限后，stem:[\mathrm{Even}^{ + }] 和 stem:[\mathrm{Even}^-] 分别与互归纳定义的 `Even` 和 `Odd` 完全同构 cite:[atkey2022msfp,atkey2023repl]。
+
+=== 默认推理与 PEG 语法树
+
+把 \eqref{eq:neg-semantics} 应用到第一节的两个核心例子，也能直接看出模型的行为为何符合预期。
+
+在 Tweety 例子里，由于程序不含 `penguin` 的任何规则，零个构造子对应 stem:[\mathbf{Chu}] 中的空余积，即始对象 stem:[\bot = (\mathbf{0}, \mathbf{1})]。因此第 1 阶段就能直接获得 `bird(tweety)` 的正向证明和 `penguin(tweety)` 的负向反驳；进入第 2 阶段，组合两者就能构造出 `flies(tweety)` 的正向证明。如果后来在程序里加入事实 `penguin(tweety).`，`penguin` 在 `tweety` 处对应的函子变为 stem:[\top = (\mathbf{1}, \mathbf{0})]，第 1 阶段改为产出 `penguin(tweety)` 的正向证明，第 2 阶段中 `flies(tweety)` 的正向证据随之消失，转为反驳证据。`Guilty` 与 `StateApproved` 的机制完全相同。
+
+对于 PEG 文法 stem:[S ::= aSa / aa]，令 stem:[A(X)(i, o) \triangleq \Sigma i_1, o_1.\, [i = a \cdot i_1\] \times X(i_1, o_1) \times [o_1 = a \cdot o\]]、stem:[B(i, o) \triangleq [i = aa \cdot o\]]，则整个产生式对应：
+
+[stem]
+++++
+F_{\mathrm{PEG}}(X)(i, o) = A(X)(i, o) + \bigl(\mathrm{not}\,(\Sigma o'.\, A(X)(i, o')) \times B(i, o)\bigr)
+++++
+
+注意递归调用 stem:[A(X)(i, o)] 查询的输入串 stem:[i_1] 严格短于 stem:[i]（stem:[|i_1| = |i| - 1]），因此整个定义按输入串长度 stem:[|i|] 良基分层：第 1 阶段先反驳长度为 0 和 1 的所有输入以及不可能匹配的后缀（例如 `("aa", a·o')` 对所有 stem:[o'] 都成立），后续每轮外层迭代至少将已完全决定的最大输入长度推进 1。而在同一轮内层 stem:[\mu X^{ + }] 中，`prod1` 的正递归步骤还会提前推出更长输入的匹配（例如第 2 阶段由 `prod2` 推出 `("aaa", "a")` 后，内层 `prod1` 紧接着就推出 `("aaaa", ε)`）。最终对任意 stem:[(i, o)]，模型都会给出完全确定的结果：要么在忽略失败证据具体选法后对应唯一合法的 PEG 语法树结构（其中 `prod2` 节点携带 stem:[\Pi o'.\, A^-(i, o')] 形式的失败证据；由于 stem:[\mathbf{Chu}] 把合取的反驳解释为余积 stem:[ + ]，当某条分支同时存在多种失败理由时，该失败证据本身在 proof-relevant 语义下可以有多个不同元素），要么给出解析失败的反驳证据。
+
+相反，如果 PEG 含有无意义的左递归，例如 stem:[S ::= S / a]，对应 stem:[A(X)(i, o) = X(i, o)] 与 stem:[B(i, o) = [i = a \cdot o\]]。先看所有使 stem:[B(i, o) = \bot] 的索引（包括所有空串输入 stem:[i = \varepsilon]，以及 stem:[i = a] 时的非空后缀 stem:[o \neq \varepsilon]）：注意我们在前文证明过 stem:[C \times \bot \neq \bot]，因此不能直接把第二支在代数上消掉，但代入 reduct \eqref{eq:reduct} 后，正向分量始终是 stem:[F^{ + }(X^{ + }, Y^-)(i, o) = X^{ + }(i, o)]，每一阶段都得到 stem:[Y_k^{ + }(i, o) = \mathbf{0}]；特别地，对 stem:[i = \varepsilon]，由于对所有 stem:[o'] 都有 stem:[Y_k^{ + }(\varepsilon, o') = \mathbf{0}]，负向分量中 stem:[\Sigma o'.\, Y_k^{ + }(\varepsilon, o') + \mathbf{1} \cong \mathbf{1}]，负向方程于是退化为 `NoBaseCase`（stem:[\nu X^-.\, X^- \cong \mathbf{1}]），得出 stem:[(\mathbf{0}, \mathbf{1})]，直接反驳空串匹配（有趣的是，操作语义下的自顶向下 PEG 解析器在空串上同样死循环，而 well-founded 语义把无基例的正环路判作 unfounded，反而在空串处给出了明确反驳）。再看输入 stem:[i = a]：因为所有 stem:[o' \neq \varepsilon] 处正向始终为 stem:[\mathbf{0}]、且从第 1 阶段起负向已为 stem:[\mathbf{1}]，量词 stem:[\Sigma o'] 与 stem:[\Pi o'] 在迭代中收缩到 stem:[o' = \varepsilon] 这一项；在 stem:[(a, \varepsilon)] 处 stem:[B(a, \varepsilon) = \top]，方程局部约化为 stem:[F^{ + }(X^{ + }, Y^-) = X^{ + } + Y^-]、stem:[F^-(Y^{ + }, X^-) = X^- \times Y^{ + }]。从 stem:[Y_0 = (\mathbf{0}, \mathbf{0})] 出发，内层不动点 stem:[\mu X^{ + }.\, (X^{ + } + \mathbf{0}) = \mathbf{0}] 且 stem:[\nu X^-.\, (X^- \times \mathbf{0}) = \mathbf{0}]，迭代停在 stem:[(\mathbf{0}, \mathbf{0})]，正好对应左递归 PEG 在输入 `"a"` 上既不成功解析也不正常失败的死循环行为。
+
+== 推理原则、双范畴障碍与相关脉络
+
+\eqref{eq:neg-semantics} 已经为任意带否定的数据类型给出了统一且一致的指称模型。但正如 Atkey 在系列讲演结尾所指出的，从“有语义模型”走向“能在证明助手里使用”，还有一个核心问题尚未解决：带否定的数据类型应当具备怎样的推理原则（induction / recursion principles）cite:[atkey2022msfp,atkey2022types,atkey2023blog,atkey2023repl]？
+
+对于常规归纳类型，单一范畴中的 initial algebra 泛性质自动给出唯一的 fold 消除子，并进一步导出结构归纳原则 cite:[hermida1998structural]。但在 \eqref{eq:neg-semantics} 中，stem:[D = \mu^i Y.\, \mu(F_{/Y})] 跨越了两个不同的范畴：内层在 stem:[\mathbf{Chu}]（truth morphism）中取 initial algebra，外层却在 stem:[\mathbf{Chu}^i]（information morphism）中取 initial algebra。如何把这一两层构造提炼为可直接书写的递归消除与归纳推理规则，尚无现成答案。
+
+=== 与域方程求解的类比：双范畴与 Framed Bicategory 障碍
+
+为了寻找通用的推理原则，Atkey 提出了一个范畴类比 cite:[atkey2023repl]：stem:[\mathbf{Chu}] 上的两类态射非常像域论（domain theory）中 stem:[\omega\mathbf{CPO}] 上的两类态射。先简要回顾域论里的经典做法：在无类型 stem:[\lambda]-演算或一般递归类型的指称语义中，类型解释为带底元且对可数升链有上确界的偏序集（**stem:[\omega]-CPO**），程序解释为保可数升链上确界的**连续函数**（continuous function，函数间按逐点序比较）。一旦遇到像提升函数空间 stem:[D \cong (D \to D)_\bot] 这样的递归域方程（如果不加提升直接对 stem:[D \cong (D \to D)] 从单元素域 stem:[\{\bot\}] 启动迭代，会平凡退化到 stem:[\{\bot\}]），函子 stem:[A \mapsto (A \to A)_\bot] 在第一参数上反变、在第二参数上协变（mixed-variance），无法直接求 initial algebra，这与 `not` 在 stem:[\mathbf{Chu}] 中破坏协变性的情形完全类似。
+
+Smyth 与 Plotkin 的经典解法 cite:[smyth1982category] 是引入第二类态射 **embedding–projection pair**（简称 e–p 对），即一对连续函数 stem:[(e : A \to B,\; p : B \to A)]，满足 stem:[p \circ e = \mathrm{id}_A] 且 stem:[e \circ p \le \mathrm{id}_B]（直观上 stem:[A] 无损嵌入 stem:[B]，而 stem:[p] 把 stem:[B] 近似投影回 stem:[A]）。关键在于，把混合变性双函子 stem:[T : \omega\mathbf{CPO}^{\mathrm{op}} \times \omega\mathbf{CPO} \to \omega\mathbf{CPO}] 限制到 e–p 对上后，把反向的 stem:[p : B \to A] 放进反变槽、正向的 stem:[e : A \to B] 放进协变槽，令 stem:[(e, p)] 映为 stem:[(T(p, e),\, T(e, p))]，stem:[T] 就重新成为协变函子。由于 e–p 对同时构成向上嵌入链与向下投影链，这条链的余极限与极限恰好重合（limit–colimit coincidence）：在要求连续函数保持底元（strict continuous function，stem:[f(\bot) = \bot]）的子范畴 stem:[\omega\mathbf{CPO}_{\bot!}] 中，任意协变自函子的 initial algebra 与 final coalgebra 重合（Freyd 称此类范畴为 algebraically compact category cite:[freyd1991algebraically]）；对混合变性双函子 stem:[T]，同一构造则给出典范解 stem:[D \cong T(D, D)]。Pitts 进一步证明，这类典范解在一般连续函数与关系意义下满足**最小不变性**（minimal invariant property，即恒等态射 stem:[\mathrm{id}_D] 是沿 stem:[T] 展开再折叠所得逼近链的最小不动点），由此可以为含函数空间的混合变性递归类型系统地导出归纳与共归纳推理原则 cite:[pitts1996relational]。
+
+对比之下，stem:[\mathbf{Chu}] 与 stem:[\omega\mathbf{CPO}] 形成了一组直观对照 cite:[atkey2023repl]：
+
+* truth morphism（stem:[\mathbf{Chu}]）类似于 continuous function（逻辑蕴含或普通计算态射）；
+* information morphism（stem:[\mathbf{Chu}^i]）类似于 embedding–projection pair（信息逼近，用来消除混合变性并构造极限的态射）。
+
+既然两种情景里都是“同一批对象上配备两套不同用途的态射”，范畴论中正好有专门刻画这种结构的工具：**double category**（双范畴）cite:[grandis2004adjoint,shulman2008framed]。一个双范畴由四部分数据组成：对象、水平态射、垂直态射，以及形如方块的二维态射（**2-cell**，上下两边为水平态射、左右两边为垂直态射），其中 2-cell 既可以水平拼接，也可以垂直拼接。
+
+把 stem:[\mathbf{Chu}] 与 stem:[\mathbf{Chu}^i] 组装成一个双范畴 stem:[\mathbb{C}\mathbf{hu}]：对象仍为 stem:[(A^{ + }, A^-)]，水平态射为 truth morphism \eqref{eq:truth-morph}，垂直态射为 information morphism \eqref{eq:info-morph}。给定上边 stem:[f : A \Rightarrow B]、下边 stem:[g : C \Rightarrow D]、左边 stem:[u : A \xRightarrow{i} C] 与右边 stem:[v : B \xRightarrow{i} D]，一个 2-cell 就是正负两个分量分别交换的方块（见 <<fig:double-companion>>(a)）：正向满足 stem:[g^{ + } \circ u^{ + } = v^{ + } \circ f^{ + }]，负向满足 stem:[u^- \circ f^- = g^- \circ v^-]（注意水平态射在负向指向左，垂直态射依然指向下）。把数据类型中递归变量的正出现与负出现分离为两个参数后，前面定义的 stem:[\widehat{F}(Y, X)] 恰好成为一个 **double functor** cite:[atkey2023repl]（因为 stem:[F^{ + }, F^-] 都是 stem:[\mathbf{Set}] 上的函子，自动保持正负交换方块）：
+
+++++
+\begin{equation}\label{eq:double-functor}
+\widehat{F} : \mathbb{C}\mathbf{hu}^{\mathrm{hop}} \times \mathbb{C}\mathbf{hu} \longrightarrow \mathbb{C}\mathbf{hu}
+\end{equation}
+++++
+
+其中 stem:[\mathrm{hop}]（horizontal opposite）表示仅反转水平态射（truth morphism）的方向，而保持垂直态射（information morphism）的方向不变，这正好刻画了 stem:[Y] 对 truth morphism 反变、对 information morphism 协变的双重性质。
+
+但是，如果把域论中借助最小不变对象导出推理原则的机制推广到 \eqref{eq:double-functor} 上，会遇到一个精确的结构性障碍：在 stem:[\mathbb{C}\mathbf{hu}] 中，truth morphism 与 information morphism 之间共享的只有同构；而 stem:[\omega\mathbf{CPO}] 构成一个 framed bicategory cite:[atkey2023repl,shulman2008framed]。
+
+这一差异可以用双范畴中的 **companion** 与 **conjoint** 刻画清楚 cite:[grandis2004adjoint,shulman2008framed]。直观地说，双范畴里的水平态射与垂直态射原本各自独立；如果想把垂直方向求得的不动点性质传递回水平方向（从而获得普通态射上的归纳与消除规则），就需要把垂直态射转换为水平态射的机制。对一条垂直态射 stem:[u : A \xRightarrow{i} C]，如果存在如 <<fig:double-companion>>(b) 上排所示的单位与余单位 2-cell（并满足上下拼接得 stem:[\mathrm{id}_u]、左右拼接得 stem:[\mathrm{id}_c] 的三角恒等式），就称水平态射 stem:[c : A \Rightarrow C] 为 stem:[u] 的 companion；对称地，如果存在如 <<fig:double-companion>>(b) 下排所示的单位与余单位 2-cell（及对应三角恒等式），就称反向水平态射 stem:[d : C \Rightarrow A] 为 stem:[u] 的 conjoint。在 stem:[\omega\mathbf{CPO}] 与 stem:[\mathbb{C}\mathbf{hu}] 这类每组边界至多存在一个 2-cell 的薄双范畴里，三角恒等式自动成立。一个双范畴是 **framed bicategory** cite:[shulman2008framed]，当且仅当其中每一条垂直态射都同时具有 companion 和 conjoint。
+
+[[fig:double-companion]]
+.双范畴 stem:[\mathbb{C}\mathbf{hu}] 的 2-cell 分解与垂直态射存在水平 companion、conjoint 的条件
+image::data-types-with-negation/diagram-4.svg[双范畴 Chu 的 2-cell 分解与 companion 和 conjoint 交换图, align=center]
+
+现在对照两个双范畴的差别：
+
+* **在 stem:[\omega\mathbf{CPO}] 中**：以连续函数为水平态射、e–p 对为垂直态射；对上边 stem:[f : A \to B]、下边 stem:[g : C \to D]、左边 stem:[u = (e_1, p_1)] 与右边 stem:[v = (e_2, p_2)]，将 2-cell 定义为连续函数间的逐点偏序不等式 stem:[e_2 \circ f \le g \circ e_1]（右上路径低于左下路径；由 e–p 公理等价于 stem:[f \circ p_1 \le p_2 \circ g]）。对任意 e–p 对 stem:[(e, p) : A \to_{\mathrm{ep}} C]，取 stem:[c = e] 时，companion 的两条 2-cell 分别归结为 stem:[e \le c] 与 stem:[c \le e]，直接成立；取 stem:[d = p] 时，conjoint 的两条 2-cell 分别归结为 stem:[\mathrm{id}_A \le p \circ e] 与 stem:[e \circ p \le \mathrm{id}_C]，即伴随（Galois 连接）stem:[e \dashv p] 的条件，由 e–p 对的定义公理 stem:[p \circ e = \mathrm{id}_A] 与 stem:[e \circ p \le \mathrm{id}_C] 直接蕴含。因此每条垂直 e–p 对都具有 companion stem:[e] 与 conjoint stem:[p]，使 stem:[\omega\mathbf{CPO}] 成为 framed bicategory。
+* **在 stem:[\mathbb{C}\mathbf{hu}] 中**：将 <<fig:double-companion>>(a) 的正负交换方程代入 <<fig:double-companion>>(b) 的四个方块，由于 stem:[\mathbf{Set}] 中的 2-cell 退化为严格等式而非偏序不等式，由 companion 的单位与余单位 2-cell 可得 stem:[c^{ + } = u^{ + }]、stem:[c^- \circ u^- = \mathrm{id}_{A^-}] 与 stem:[u^- \circ c^- = \mathrm{id}_{C^-}]；由 conjoint 的单位与余单位 2-cell 可得 stem:[d^- = u^-]、stem:[d^{ + } \circ u^{ + } = \mathrm{id}_{A^{ + }}] 与 stem:[u^{ + } \circ d^{ + } = \mathrm{id}_{C^{ + }}]。也就是说，垂直态射 stem:[(u^{ + }, u^-)] 存在水平 companion 当且仅当 stem:[u^-] 是同构；对称地，存在水平 conjoint 当且仅当 stem:[u^{ + }] 是同构。
+
+因此，在 stem:[\mathbb{C}\mathbf{hu}] 中，一条 information morphism 同时具备 companion 和 conjoint，当且仅当 stem:[(u^{ + }, u^-)] 本身就是同构。具体来说，哪怕是第 0 阶段到最终不动点的垂直嵌入 stem:[Y_0 = (\mathbf{0}, \mathbf{0}) \xRightarrow{i} (D^{ + }, D^-)]，只要 stem:[D^- \neq \mathbf{0}] 就没有 companion（因为不存在 stem:[D^- \to \mathbf{0}]），只要 stem:[D^{ + } \neq \mathbf{0}] 就没有 conjoint（因为不存在 stem:[D^{ + } \to \mathbf{0}]）。由于无法把一般的垂直态射转换为水平态射，域论中依赖 framed bicategory 结构自动导出归纳与共归纳推理原则的定理，无法直接应用到 stem:[\mathbb{C}\mathbf{hu}] 上。
+
+=== 相关工作与应用边界
+
+Atkey 的构造把三条原本各自发展的研究脉络汇合到依赖类型语义中 cite:[atkey2022msfp,atkey2023repl]：
+
+* **逻辑程序中的弱否定与稳定模型语义**：始于 Clark 的 negation as failure cite:[clark1978negation]，经 Gelfond–Lifschitz 的稳定模型语义与 reduct cite:[gelfond1988stable]，最终由 Przymusinski 与 Van Gelder 等人确立为三值稳定模型 / well-founded 语义 cite:[przymusinski1990wellfounded,vangelder1991wellfounded]。
+* **Bilattice 理论**：Ginsberg 与 Fitting 用同时配备真值序与知识序的 bilattice 统一刻画多值逻辑和非单调推理 cite:[ginsberg1986multivalued,fitting2020bilattice]；stem:[\mathbf{Chu}] 与 stem:[\mathbf{Chu}^i] 正是把这一双序结构提升为 proof-relevant 的集合范畴。
+* **构造性证伪与线性逻辑**：从 Chu 空间 cite:[chu1978constructing] 到 Shulman 基于仿射逻辑的 antithesis translation cite:[shulman2022affine]，借助“证明–反驳对”把对合否定和德摩根对偶带回构造数学，同时避免退化为经典逻辑。
+
+这套语义适用于回溯算法轨迹（如 PEG 语法树）、默认推理以及带结构化证据的错误状态（解析错误、ill-typed 程序）。由于这套语义与 Answer Set Programming（ASP）共享稳定模型基础，Atkey 还提出了一个开放问题：能否借助 ASP 求解器来辅助合成带否定数据类型（或其元素）cite:[atkey2023repl]。
+
+综合整套设计的取舍：把三值逻辑替换为 Chu 空间、把单一范畴的最小不动点替换为基于 reduct 的两层混合不动点 \eqref{eq:neg-semantics}，换来了对任意带否定数据类型（包括 `Even`、PEG、默认规则、`Path` 与 `Liar`）统一、一致且 proof-relevant 的指称语义，并完整保留了正性归纳类型的原有语义；代价则是放弃了笛卡尔闭性与构造子扩张下的单调性，而且由于 stem:[\mathbb{C}\mathbf{hu}] 并非 framed bicategory，对应的推理原则以及在证明助手中的实现仍有待进一步研究。
+
+== 参考文献
+
+bibliography::[]
