@@ -1,0 +1,623 @@
+= 微分与不动点的范畴语义：Cartesian Differential Category 与切丛函子
+:revdate: 2026-12-20
+:figure-caption: 图
+:xrefstyle: short
+:page-tags: [category-theory, cartesian-differential-categories, fixed-point, automatic-differentiation, denotational-semantics]
+:page-excerpt: 以 Galal 与 Lemay 在 LICS 2024 的论文为主线，从光滑函数的不动点求导出发，解析 Cartesian differential category 的七条公理，辨析 additive 与 linear 态射的差异，并证明切丛函子与链式法则等价。在此基础上，引入参数化不动点与中间分量置换，说明隐式求导如何公理化为 differential-fixpoint rule 与 tangent-fixpoint rule。
+
+在可微程序设计语言与隐式自动微分（implicit automatic differentiation）中，许多函数没有显式公式，而是由递归或不动点方程隐式定义：给定带参数的函数 stem:[f : A \times X \to X]，由方程 stem:[g(a) = f(a, g(a))] 确定 stem:[g : A \to X]。加法、乘法与函数复合都有成熟的求导法则，但语言一旦引入不动点算子，就面临一个新的语义问题：对不动点求导，应当如何与对原函数求导相容？传统隐式求导通过移项求逆来解出导数，依赖实数减法与线性算子的逆，但在许多程序设计语言指称语义（例如无减法的连续交换半环与形式幂级数模型）中，减法与求逆都不存在。
+
+Galal 与 Lemay 在 LICS 2024 的论文《Combining Fixpoint and Differentiation Theory》cite:[galal2024combining] 中为这一问题提出了纯等式的指称语义框架。他们放弃移项求逆，将只依赖有限积的 Cartesian differential category（简称 CDC）cite:[blute2009cartesian] 与带上下文的参数化不动点算子（parametrized fixpoint operator）cite:[simpson2000complete,hasegawa1997recursion] 结合起来，借助打包“原值与导数”的切丛函子（tangent bundle functor）stem:[\mathbf{T}] cite:[cockett2014differential,lemay2021exponential]，把“不动点的导数”直接刻画为切映射的不动点。
+
+== 导言中的微积分例子：为什么导数也是不动点
+
+=== 隐函数与导数的不动点方程
+
+原论文导言用一对光滑函数构造了最小例子 cite:[galal2024combining]（Section 1），定义 stem:[f : \mathbb{R} \times \mathbb{R} \to \mathbb{R}] 与 stem:[g : \mathbb{R} \to \mathbb{R}]：
+
+[stem]
+++++
+f(x, y) := 1 - x^2 y, \qquad g(x) := \frac{1}{1 + x^2}
+++++
+
+对任意固定的参数 stem:[x \in \mathbb{R}]，一元函数 stem:[f_x(y) = 1 - x^2 y] 的不动点方程 stem:[y = 1 - x^2 y] 可整理为 stem:[(1 + x^2) y = 1]，有唯一实解 stem:[y = \frac{1}{1 + x^2} = g(x)]。因此，stem:[g] 将每个外部参数 stem:[x] 映为 stem:[f_x] 的不动点，满足原论文式 (1)：
+
+++++
+\begin{equation}\label{eq:intro-fix}
+g(x) = f(x, g(x))
+\end{equation}
+++++
+
+换成一般类型 stem:[f : A \times X \to X] 与 stem:[g : A \to X]（本例中 stem:[A = X = \mathbb{R}]），引入配对映射 stem:[\langle 1_A, g \rangle : A \to A \times X]（其中 stem:[1_A] 为 stem:[A] 上的恒等映射，将 stem:[x] 映为 stem:[(x, g(x))]），\eqref{eq:intro-fix} 就写成无点形式 stem:[g = f \circ \langle 1_A, g \rangle]。这里需要区分不动点是否存在与简单迭代是否收敛：例如取 stem:[x = 2] 时，stem:[f_2(y) = 1 - 4y] 仍有唯一不动点 stem:[1/5]，但从 stem:[y_0 = 0] 出发反复迭代 stem:[y_{k+1} = f_2(y_k)]（stem:[k \ge 0]）会发散。后文的不动点公理只刻画方程满足的等式性质，不绑定具体的迭代收敛算法。
+
+接着对 \eqref{eq:intro-fix} 两端关于 stem:[x] 求导。设 stem:[h(x) = (x, g(x))]，则 stem:[g = f \circ h]。按多元微积分的链式法则，stem:[f] 的 Jacobian 矩阵与列向量 stem:[h'(x) = (1, g'(x))^\intercal] 相乘，得到原论文式 (2)：
+
+++++
+\begin{equation}\label{eq:intro-der}
+g'(x) = \frac{\partial f}{\partial x}(x, g(x)) + \frac{\partial f}{\partial y}(x, g(x)) \cdot g'(x)
+\end{equation}
+++++
+
+输入 stem:[x] 通过两条路径影响 stem:[f(x, g(x))]：第一项 stem:[\frac{\partial f}{\partial x}(x, g(x))] 来自 stem:[x] 对第一参数的直接影响，第二项 stem:[\frac{\partial f}{\partial y}(x, g(x)) \cdot g'(x)] 来自 stem:[x] 经由 stem:[g(x)] 传向第二参数的间接影响。
+
+把 stem:[f(x, y) = 1 - x^2 y] 的两个偏导数 stem:[\frac{\partial f}{\partial x}(x, y) = -2xy] 与 stem:[\frac{\partial f}{\partial y}(x, y) = -x^2] 代入 \eqref{eq:intro-der}，得到 stem:[g'(x) = -2x g(x) - x^2 g'(x)]。在一维情形下，假设 stem:[g] 可微且 stem:[\frac{\partial f}{\partial y}(x, g(x)) \neq 1]，就可以对 \eqref{eq:intro-der} 移项求逆（高维则要求线性算子 stem:[I - D_y f(x, g(x))] 可逆）；本例中 stem:[\frac{\partial f}{\partial y}(x, g(x)) = -x^2 \le 0 \neq 1] 恒成立，解得
+
+[stem]
+++++
+g'(x) = \left(1 - \frac{\partial f}{\partial y}(x, g(x))\right)^{-1} \frac{\partial f}{\partial x}(x, g(x)) = \frac{-2x}{(1 + x^2)^2}
+++++
+
+这与直接对 stem:[g(x) = (1 + x^2)^{-1}] 求导的结果一致。但在一般范畴里，移项求逆未必可用。回到 \eqref{eq:intro-der} 本身，将未知导数记为 stem:[u = g'(x)]，方程就写作
+
+[stem]
+++++
+u = \frac{\partial f}{\partial x}(x, g(x)) + \frac{\partial f}{\partial y}(x, g(x)) \cdot u
+++++
+
+导数 stem:[g'(x)] 同样满足不动点方程，方程由原函数及其偏导诱导；联立 \eqref{eq:intro-fix} 与 \eqref{eq:intro-der}，函数值 stem:[y = g(x)] 与导数 stem:[u = g'(x)] 正是这个二元不动点方程组的解。
+
+=== 为什么引入方向变量 stem:[a, b] 与切映射 stem:[\mathbf{T}(f)]
+
+原论文没有停留在一元导数 stem:[g'(x)]，而是进一步引入方向变量 stem:[a, b]，定义 stem:[\mathbf{T}(g) : \mathbb{R} \times \mathbb{R} \to \mathbb{R} \times \mathbb{R}] 为 stem:[\mathbf{T}(g)(x, a) = (g(x), g'(x) \cdot a)]，同时定义 stem:[\mathbf{T}(f) : \mathbb{R} \times \mathbb{R} \times \mathbb{R} \times \mathbb{R} \to \mathbb{R} \times \mathbb{R}]（原论文式 (3)）：
+
+++++
+\begin{equation}\label{eq:intro-tangent}
+\mathbf{T}(f)(x, y, a, b) = \left( f(x, y),\; \frac{\partial f}{\partial x}(x, y) \cdot a + \frac{\partial f}{\partial y}(x, y) \cdot b \right)
+\end{equation}
+++++
+
+引入方向变量 stem:[a]，是为了推广到高维和一般范畴时不必依赖函数空间。对任意多元光滑函数 stem:[\varphi : \mathbb{R}^n \to \mathbb{R}^m]，点 stem:[x \in \mathbb{R}^n] 处的微分是线性映射 stem:[\mathrm{d}\varphi_x : \mathbb{R}^n \to \mathbb{R}^m]。如果把微分操作定义为 stem:[x \mapsto \mathrm{d}\varphi_x]，返回值落在函数空间中，就要求范畴具备闭结构（internal hom）。相反，将其反柯里化，同时接收基点 stem:[x \in \mathbb{R}^n] 与方向向量 stem:[a \in \mathbb{R}^n]，直接返回沿方向 stem:[a] 的方向导数（Jacobian-vector product）：
+
+[stem]
+++++
+\mathrm{d}\varphi_x(a) = J_\varphi(x) a = \left.\frac{\mathrm{d}}{\mathrm{d}t} \varphi(x + ta)\right|_{t=0}
+++++
+
+其中 stem:[J_\varphi(x)] 是 stem:[\varphi] 在 stem:[x] 处的 Jacobian 矩阵。这样，对一般态射 stem:[A \to B]，微分结果就能直接表示为普通态射 stem:[A \times A \to B]，仅靠有限积即可公理化。对 stem:[f(x, y)] 同样如此：令输入沿切向量 stem:[(a, b)] 变动为 stem:[(x + ta, y + tb)]，在 stem:[t = 0] 处的瞬时变化率正是 \eqref{eq:intro-tangent} 的第二分量 stem:[\frac{\partial f}{\partial x}(x, y) \cdot a + \frac{\partial f}{\partial y}(x, y) \cdot b]，其中 stem:[x, y] 分别是外部参数与递归变量的值，stem:[a, b] 是对应的切向量。同时把原函数值 stem:[f(x, y)] 留在第一分量，使输出与递归变量对 stem:[(y, b)] 类型对齐，从而可直接写为二元不动点方程 stem:[(y, b) = \mathbf{T}(f)(x, y, a, b)]。
+
+将 stem:[f(x, y) = 1 - x^2 y] 代入 \eqref{eq:intro-tangent}，得到
+
+[stem]
+++++
+\mathbf{T}(f)(x, y, a, b) = (1 - x^2 y,\; -2xya - x^2 b)
+++++
+
+固定外部参数对 stem:[(x, a)]，对递归变量对 stem:[(y, b)] 求解不动点方程 stem:[(y, b) = \mathbf{T}(f)(x, y, a, b)]，拆开两个分量即为
+
+[stem]
+++++
+\begin{cases}
+y = 1 - x^2 y \\
+b = -2xya - x^2 b
+\end{cases}
+++++
+
+由于 stem:[1 + x^2 \ge 1 > 0]，第一式有唯一解 stem:[y = \frac{1}{1 + x^2} = g(x)]；第二式移项得 stem:[(1 + x^2)b = -2xya]，代入 stem:[y] 后同样有唯一解 stem:[b = \frac{-2xa}{(1 + x^2)^2} = g'(x) \cdot a]。因此，对任意 stem:[(x, a)]，该方程组的唯一解恰好是 stem:[(y, b) = (g(x), g'(x) \cdot a) = \mathbf{T}(g)(x, a)]，同时满足
+
+[stem]
+++++
+\mathbf{T}(f)\bigl(x, g(x), a, g'(x) \cdot a\bigr) = \mathbf{T}(g)(x, a)
+++++
+
+在本例中（得益于解的唯一性），先求 stem:[f] 的不动点 stem:[g] 再取切映射 stem:[\mathbf{T}(g)]，与先取切映射 stem:[\mathbf{T}(f)] 再求关于 stem:[(y, b)] 的不动点，得到同一个函数。要脱离实数、极限与矩阵求逆，在一般范畴里刻画这一关系，先要把多元微积分的等式性质公理化为 Cartesian differential category。
+
+== Cartesian Differential Category 的公理与模型
+
+=== 基础层：Cartesian Left Additive Category
+
+下文沿用原论文的基本范畴记号 cite:[galal2024combining]：任意范畴记作 stem:[\mathbb{C}]，对象与态射分别用大写字母 stem:[A, B, C, X, Y] 等和小写字母 stem:[f, g, h] 等表示，hom-set 记作 stem:[\mathbb{C}(A, B)]，恒等态射记作 stem:[1_A : A \to A]，态射复合采用通常顺序 stem:[g \circ f]（先执行 stem:[f]，再执行 stem:[g]）。CDC 的底层结构分两步搭建：先为每个 hom-set 配备加法结构，再要求加法与有限积相容 cite:[blute2009cartesian,galal2024combining]。
+
+如果范畴 stem:[\mathbb{C}] 的每个 hom-set stem:[\mathbb{C}(A, B)] 都是写成加法的交换幺半群 stem:[(\mathbb{C}(A, B), + , 0)]，且预复合（pre-composition）保持这一加法结构，即对任意 stem:[f, g : A \to B] 与 stem:[x : C \to A] 有
+
+++++
+\begin{equation}\label{eq:left-add}
+(f + g) \circ x = f \circ x + g \circ x, \qquad 0 \circ x = 0
+\end{equation}
+++++
+
+就称 stem:[\mathbb{C}] 为 **left additive category** cite:[blute2009cartesian]（Definition 1.1.1）。其中任意对象对都有零态射 stem:[0_{A, B} : A \to B]（无歧义时简记作 stem:[0]），任意同源同目标的态射均可相加得 stem:[f + g : A \to B]。
+
+不要求所有态射的后复合都对加法分配，是因为一般的非线性光滑函数（例如 stem:[f(u) = u^2]）不满足后复合可加性：逐点加法 stem:[(f + g)(u) = f(u) + g(u)] 自然满足 \eqref{eq:left-add}，但 stem:[f(u + v) = (u + v)^2] 一般不等于 stem:[u^2 + v^2]。同时，这里只要求交换幺半群而非阿贝尔群，不预设减法，使理论能够覆盖连续交换半环上的模型。在富集范畴论中，这种单侧分配结构对应交换幺半群范畴上的 skew-enrichment cite:[garner2021cartesian]。
+
+如果态射 stem:[f : A \to B] 在后复合一侧也保持加法结构，即对任意 stem:[x, y : C \to A] 都满足
+
+[stem]
+++++
+f \circ (x + y) = f \circ x + f \circ y, \qquad f \circ 0 = 0
+++++
+
+就称 stem:[f] 是 **additive** 的（即 additive map）cite:[blute2009cartesian]（Definition 1.1.1）。
+
+进一步，设范畴 stem:[\mathbb{C}] 具有有限积：二元积记作 stem:[\times]，终对象记作 stem:[\top]，投影态射记作 stem:[\pi_j : A_1 \times \dots \times A_n \to A_j]（stem:[1 \le j \le n]），配对记作 stem:[\langle -, \dots, - \rangle]；对 stem:[f : A \to A'] 与 stem:[g : B \to B']，态射的乘积定义为 stem:[f \times g := \langle f \circ \pi_1, g \circ \pi_2 \rangle : A \times B \to A' \times B']。由有限积的泛性质直接可得两条后文频繁使用的基本恒等式：对兼容类型的态射，
+
+[stem]
+++++
+\langle u, v \rangle \circ h = \langle u \circ h,\; v \circ h \rangle, \qquad
+(h \times k) \circ \langle u, v \rangle = \langle h \circ u,\; k \circ v \rangle
+++++
+
+如果一个 left additive category 具有有限积且所有投影态射 stem:[\pi_j] 都是 additive 的，就称为 **Cartesian left additive category** cite:[blute2009cartesian]（Definition 1.2.1）。
+
+投影的 additive 性质直接保证配对态射的加法逐分量计算。对任意 stem:[f, h : C \to A] 与 stem:[g, k : C \to B]，利用 stem:[\pi_1] 是 additive 的，有
+
+[stem]
+++++
+\pi_1 \circ \bigl(\langle f, g \rangle + \langle h, k \rangle\bigr)
+= \pi_1 \circ \langle f, g \rangle + \pi_1 \circ \langle h, k \rangle
+= f + h
+= \pi_1 \circ \langle f + h, g + k \rangle
+++++
+
+对 stem:[\pi_2] 同理。再结合投影保零给出的 stem:[\pi_1 \circ 0_{C, A \times B} = 0_{C, A}] 与 stem:[\pi_2 \circ 0_{C, A \times B} = 0_{C, B}]，据有限积泛性质的唯一性，可得配对的逐分量加法与零态射分解：
+
+++++
+\begin{equation}\label{eq:pairing-add}
+\langle f, g \rangle + \langle h, k \rangle = \langle f + h, g + k \rangle, \qquad 0_{C, A \times B} = \langle 0_{C, A}, 0_{C, B} \rangle
+\end{equation}
+++++
+
+=== 微分组合子与七条公理
+
+为 Cartesian left additive category 配备微分操作，就得到 Cartesian differential category cite:[blute2009cartesian,galal2024combining]（原论文 Definition 2.1）。在阅读以下公理时，可先把导数 stem:[\mathbf{D}[f\] : A \times A \to B] 的第一参数看作基点、第二参数看作切向量；在二阶导数 stem:[\mathbf{D}[\mathbf{D}[f\]\]] 中，原论文按标准结合律同构将定义域 stem:[(A \times A) \times (A \times A)] 简写为四元积 stem:[A^4]，因此 stem:[\langle x, y, 0, z \rangle] 指代 stem:[\langle \langle x, y \rangle, \langle 0, z \rangle \rangle]。
+
+**定义 1（Cartesian differential category）**：一个 Cartesian differential category 是配备了**微分组合子**（differential combinator）stem:[\mathbf{D}] 的 Cartesian left additive category stem:[\mathbb{C}]，其中 stem:[\mathbf{D}] 是由对象对索引的函数族
+
+[stem]
+++++
+\mathbf{D} : \mathbb{C}(A, B) \longrightarrow \mathbb{C}(A \times A, B), \qquad
+\dfrac{f : A \to B}{\mathbf{D}[f] : A \times A \to B}
+++++
+
+将每个态射 stem:[f : A \to B] 映为导数 stem:[\mathbf{D}[f\] : A \times A \to B]，并满足以下七条公理：
+
+* **[CD.1]**（函数和求导）：stem:[\mathbf{D}[0\] = 0]，且对所有 stem:[f, g : A \to B]，
++
+[stem]
+++++
+\mathbf{D}[f + g] = \mathbf{D}[f] + \mathbf{D}[g]
+++++
+* **[CD.2]**（对切向量可加）：对所有 stem:[f : A \to B] 及 stem:[x, y, z : C \to A]，
++
+[stem]
+++++
+\mathbf{D}[f] \circ \langle x, 0 \rangle = 0, \qquad
+\mathbf{D}[f] \circ \langle x, y + z \rangle = \bigl(\mathbf{D}[f] \circ \langle x, y \rangle\bigr) + \bigl(\mathbf{D}[f] \circ \langle x, z \rangle\bigr)
+++++
+* **[CD.3]**（恒等与投影求导）：stem:[\mathbf{D}[1_A\] = \pi_2]，且对 stem:[j \in \{1, 2\}]，
++
+[stem]
+++++
+\mathbf{D}[\pi_j] = \pi_j \circ \pi_2 : (A_1 \times A_2) \times (A_1 \times A_2) \longrightarrow A_j
+++++
+* **[CD.4]**（配对逐分量求导）：对任意 stem:[n \ge 0] 及所有 stem:[f_i : A \to B_i]（stem:[1 \le i \le n]），
++
+[stem]
+++++
+\mathbf{D}\bigl[\langle f_1, \dots, f_n \rangle\bigr] = \bigl\langle \mathbf{D}[f_1], \dots, \mathbf{D}[f_n] \bigr\rangle
+++++
+* **[CD.5]**（链式法则）：对所有 stem:[f : A \to B] 与 stem:[g : B \to C]，
++
+++++
+\begin{equation}\label{eq:cd5-chain}
+\mathbf{D}[g \circ f] = \mathbf{D}[g] \circ \langle f \circ \pi_1, \mathbf{D}[f] \rangle
+\end{equation}
+++++
+* **[CD.6]**（切向量线性）：对所有 stem:[f : A \to B] 及 stem:[x, y, z : C \to A]，
++
+[stem]
+++++
+\mathbf{D}\bigl[\mathbf{D}[f]\bigr] \circ \langle x, y, 0, z \rangle = \mathbf{D}[f] \circ \langle x, z \rangle
+++++
+* **[CD.7]**（混合二阶偏导对称）：对所有 stem:[f : A \to B] 及 stem:[x, y, z : C \to A]，
++
+[stem]
+++++
+\mathbf{D}\bigl[\mathbf{D}[f]\bigr] \circ \langle x, y, z, 0 \rangle = \mathbf{D}\bigl[\mathbf{D}[f]\bigr] \circ \langle x, z, y, 0 \rangle
+++++
+
+这里将切向量放在第二参数的约定沿用近代 CDC 文献 cite:[cockett2022linearizing,galal2024combining]，与 Blute–Cockett–Seely 原始论文中图式复合顺序及第一参数为 linear 的约定相反 cite:[blute2009cartesian]。另外，在 [CD.4] 中取 stem:[n = 0]，则适用于到终对象的唯一态射 stem:[!_A = \langle \rangle : A \to \top]，得 stem:[\mathbf{D}[!_A\] = !_{A \times A}]；当然，这一等式也可直接由终对象的唯一性保证。
+
+为了简化推导，CDC 配备了一套可靠且完备的 term calculus cite:[blute2009cartesian]（Section 4）。对 stem:[f : A \to B]，把共享定义域的态射 stem:[a, b : C \to A] 视作上下文 stem:[C] 中的广义元素，将复合态射 stem:[\mathbf{D}[f\] \circ \langle a, b \rangle : C \to B] 简记为 stem:[\mathbf{D}[f\](a, b)]，并在 term calculus 中写作：
+
+[stem]
+++++
+\frac{\mathsf{d}f(x)}{\mathsf{d}x}(a) \cdot b := \mathbf{D}[f](a, b)
+++++
+
+其中 stem:[x] 为绑定变量（用无衬线 stem:[\mathsf{d}] 区分经典微积分里的直立 stem:[\mathrm{d}]），整体表示 stem:[f] 在基点 stem:[a] 处沿切向量 stem:[b] 的方向导数。下面按结构分组拆解这七条公理的数学内容。
+
+第一组是 [CD.1] 与 [CD.2]，分别刻画函数本身与切向量参数的可加性。[CD.1] 对应函数和的求导法则 stem:[(f + g)' = f' + g']；[CD.2] 说明固定基点 stem:[x] 后，映射 stem:[y \mapsto \mathbf{D}[f\](x, y)] 保持加法与零元（对应多元微积分中 Jacobian 的可加性 stem:[J_f(x)(y + z) = J_f(x)y + J_f(x)z]）。[CD.2] 有两个后文反复使用的直接推论：
+
+. **全微分拆为偏微分之和**：对二元态射 stem:[f : A \times X \to B]，给定广义元素 stem:[x, a : C \to A] 与 stem:[y, b : C \to X]（基点为 stem:[\langle x, y \rangle : C \to A \times X]，切向量为 stem:[\langle a, b \rangle : C \to A \times X]）。由交换幺半群单位元律及 \eqref{eq:pairing-add}，可将切向量拆为 stem:[\langle a, b \rangle = \langle a + 0_{C, A}, 0_{C, X} + b \rangle = \langle a, 0_{C, X} \rangle + \langle 0_{C, A}, b \rangle]。在积对象 stem:[A \times X] 上应用 [CD.2] 即得
++
+[stem]
+++++
+\mathbf{D}[f]\bigl((x, y), (a, b)\bigr) = \mathbf{D}[f]\bigl((x, y), (a, 0)\bigr) + \mathbf{D}[f]\bigl((x, y), (0, b)\bigr)
+++++
++
+等式右边两项分别是 stem:[f] 关于第一、第二分量的偏导数（原论文 Section 8 记作 stem:[\mathbf{D}_1[f\]] 与 stem:[\mathbf{D}_2[f\]] cite:[cockett2022linearizing,galal2024combining]），也是导言 \eqref{eq:intro-tangent} 中两项偏导数之和的抽象形式。
+. **任意点的导数为零**：在含终对象 stem:[\top] 的范畴里，对象 stem:[X] 的一个点（point）是指态射 stem:[p : \top \to X]。因为 stem:[\top] 是终对象，hom-set stem:[\mathbb{C}(\top \times \top, \top)] 只有唯一元素，而投影 stem:[\pi_2] 与零态射 stem:[0_{\top \times \top, \top}] 同属该单元素集合，所以必有 stem:[\pi_2 = 0]。再由有限积的 stem:[\eta]-法则 stem:[1_{\top \times \top} = \langle \pi_1, \pi_2 \rangle = \langle \pi_1, 0 \rangle]，在 [CD.2] 中取上下文 stem:[C = \top \times \top] 与基点 stem:[\pi_1] 即得
++
+++++
+\begin{equation}\label{eq:point-der-zero}
+\mathbf{D}[p] = \mathbf{D}[p] \circ 1_{\top \times \top} = \mathbf{D}[p] \circ \langle \pi_1, 0 \rangle = 0
+\end{equation}
+++++
++
+直观上，点对应常值函数，导数自然恒为零；正因如此，后文无法直接使用无参数不动点算子。
+
+第二组是 [CD.3] 与 [CD.4]，规定有限积结构态射的导数。在 [CD.3] 中，恒等映射 stem:[1_A(x) = x] 沿方向 stem:[y] 的瞬时变化率仍是 stem:[y]，因此 stem:[\mathbf{D}[1_A\] = \pi_2]；而对投影 stem:[\pi_j : A_1 \times A_2 \to A_j]，导数接收两对分量 stem:[((x_1, x_2), (y_1, y_2))]，右侧的 stem:[\pi_2] 先从外层二元组中取出切向量对 stem:[(y_1, y_2)]，左侧的 stem:[\pi_j] 再取出第 stem:[j] 个分量 stem:[y_j]，所以 stem:[\mathbf{D}[\pi_j\] = \pi_j \circ \pi_2]。[CD.4] 表明向量值函数的微分可以逐分量计算。联立 [CD.3] 与 [CD.4]，对任意 stem:[g : A \to X] 的配对 stem:[\langle 1_A, g \rangle : A \to A \times X] 可直接算出
+
+++++
+\begin{equation}\label{eq:der-graph}
+\mathbf{D}\bigl[\langle 1_A, g \rangle\bigr] = \bigl\langle \mathbf{D}[1_A], \mathbf{D}[g] \bigr\rangle = \bigl\langle \pi_2, \mathbf{D}[g] \bigr\rangle
+\end{equation}
+++++
+
+第三组是 [CD.5]（\eqref{eq:cd5-chain}），即多元链式法则。逐段核对复合路径的类型：stem:[f \circ \pi_1] 与 stem:[\mathbf{D}[f\]] 都是 stem:[A \times A \to B] 的态射，配对后得到 stem:[\langle f \circ \pi_1, \mathbf{D}[f\] \rangle : A \times A \to B \times B]，再与 stem:[\mathbf{D}[g\] : B \times B \to C] 复合，得到 stem:[A \times A \to C]。用 term calculus 写出来就是
+
+[stem]
+++++
+\frac{\mathsf{d}g(f(x))}{\mathsf{d}x}(a) \cdot b = \frac{\mathsf{d}g(y)}{\mathsf{d}y}\bigl(f(a)\bigr) \cdot \left(\frac{\mathsf{d}f(x)}{\mathsf{d}x}(a) \cdot b\right)
+++++
+
+链式法则右端出现的配对态射 stem:[\langle f \circ \pi_1, \mathbf{D}[f\] \rangle] 将 stem:[(a, b)] 映为 stem:[(f(a), \mathbf{D}[f\](a, b))]，正是后文定义切映射 stem:[\mathbf{T}(f)] 的公式。
+
+第四组是 [CD.6] 与 [CD.7]，涉及二阶导数 stem:[\mathbf{D}[\mathbf{D}[f\]\] : (A \times A) \times (A \times A) \to B]。四个输入分量 stem:[((x, y), (u, w))] 各有分工：stem:[x] 是原基点，stem:[y] 是首次微分的切向量，stem:[u] 与 stem:[w] 分别是 stem:[x] 和 stem:[y] 的扰动方向。在经典微积分中，利用 stem:[\mathrm{d}f_{x+tu}] 的线性把 stem:[\mathrm{d}f_{x+tu}(y + tw)] 拆成 stem:[\mathrm{d}f_{x+tu}(y) + t\,\mathrm{d}f_{x+tu}(w)]，再对 stem:[t] 在 stem:[0] 处求导并应用乘积法则，可得
+
+[stem]
+++++
+\mathbf{D}\bigl[\mathbf{D}[f]\bigr]\bigl((x, y), (u, w)\bigr)
+= \left.\frac{\mathrm{d}}{\mathrm{d}t}\Bigl(\mathrm{d}f_{x+tu}(y) + t\,\mathrm{d}f_{x+tu}(w)\Bigr)\right|_{t=0}
+= \mathrm{d}^2 f_x(u, y) + \mathrm{d}f_x(w)
+++++
+
+其中 stem:[\mathrm{d}^2 f_x(u, y) := \mathrm{d}\bigl(\mathrm{d}f_{(\cdot)}(y)\bigr)_x(u)] 表示先沿 stem:[y] 求导、再让基点沿 stem:[u] 变动所得的二阶微分（在一元情形下，整个右端即 stem:[f''(x) u y + f'(x) w]）。对照这一展开式，两条高阶公理的分工非常明确：
+
+* [CD.6] 取 stem:[u = 0, w = z]（固定基点，仅扰动切向量），右端只剩 stem:[\mathrm{d}f_x(z)]，要求 stem:[\mathbf{D}[\mathbf{D}[f\]\]((x, y), (0, z)) = \mathbf{D}[f\](x, z)]，即对切向量参数再求导时结果仍是自身（下一小节将把这一微分意义下的性质正式定义为 linear）；
+* [CD.7] 取 stem:[u = z, w = 0]（固定切向量，仅扰动基点），右端只剩二阶微分 stem:[\mathrm{d}^2 f_x(z, y)]，要求 stem:[\mathbf{D}[\mathbf{D}[f\]\]((x, y), (z, 0)) = \mathbf{D}[\mathbf{D}[f\]\]((x, z), (y, 0))]，即混合二阶偏导数满足 Schwarz 对称性 stem:[\frac{\partial^2 f}{\partial x_i \partial x_j} = \frac{\partial^2 f}{\partial x_j \partial x_i}]。
+
+=== 具体模型：stem:[\mathbf{Smooth}]、stem:[\mathbf{Poly}_{\mathbb{F}_2}] 与 Additive/Linear 辨析
+
+经典 CDC 模型是有限维欧氏空间与光滑函数构成的范畴 stem:[\mathbf{Smooth}] cite:[cockett2022linearizing]（Example 2.10）：对象为 stem:[\mathbb{R}^n]（stem:[n \in \mathbb{N}]，终对象 stem:[\top = \mathbb{R}^0]），态射为无穷次可微函数 stem:[C^\infty(\mathbb{R}^n, \mathbb{R}^m)]，加法与零映射逐点定义。对 stem:[f = (f_1, \dots, f_m) \in C^\infty(\mathbb{R}^n, \mathbb{R}^m)] 与 stem:[x, y \in \mathbb{R}^n]，微分组合子定义为 Jacobian 矩阵与向量的乘积：
+
+[stem]
+++++
+\mathbf{D}[f](x, y) := J_f(x) y = \left(\sum_{j=1}^n \frac{\partial f_1}{\partial x_j}(x)\, y_j,\; \dots,\; \sum_{j=1}^n \frac{\partial f_m}{\partial x_j}(x)\, y_j\right)
+++++
+
+这里要求函数属于 stem:[C^\infty] 而不只是 stem:[C^1]，是为了保证 stem:[\mathbf{D}[f\]] 仍落在范畴内，从而允许任意阶迭代求导（包括 [CD.6] 与 [CD.7] 中的 stem:[\mathbf{D}[\mathbf{D}[f\]\]]）。对导言中的 stem:[f(x, y) = 1 - x^2 y]，按上式算出 stem:[\mathbf{D}[f\]((x, y), (a, b)) = -2xya - x^2 b]，恰好还原 \eqref{eq:intro-tangent} 的第二分量。
+
+在 stem:[\mathbf{Smooth}] 中，所有 additive 映射自动是 stem:[\mathbb{R}]-线性的，这容易让人在阅读 CDC 公理时产生疑问：[CD.2] 与 [CD.6] 都在约束 stem:[\mathbf{D}[f\]] 的第二个参数，两者究竟有何区别？要回答这个问题，需要正式区分 CDC 中的 additive 与 linear 两个概念 cite:[blute2009cartesian,cockett2022linearizing,galal2024combining]（原论文 Section 5）。
+
+在任意 CDC 中，如果态射 stem:[f : A \to B] 满足 stem:[\mathbf{D}[f\] = f \circ \pi_2]（用 term calculus 写即 stem:[\frac{\mathsf{d}f(x)}{\mathsf{d}x}(a) \cdot b = f(b)]），就称 stem:[f] 是 **linear** 的（即 linear map）。类似地，对二元态射 stem:[f : A \times X \to B]，如果对任意 stem:[a : C \to A] 与 stem:[x, y : C \to X] 都有 stem:[\mathbf{D}[f\] \circ \langle \langle a, x \rangle, \langle 0_{C, A}, y \rangle \rangle = f \circ \langle a, y \rangle]（沿用 [CD.6] 的四元配对简写即 stem:[\mathbf{D}[f\] \circ \langle a, x, 0, y \rangle = f \circ \langle a, y \rangle]），就称它关于第二参数是 linear 的 cite:[cockett2022linearizing]（Definition 4.5）。对照公理列表可见，[CD.6] 说的正是：对任意 stem:[f]，stem:[\mathbf{D}[f\]] 关于第二参数是 linear 的。
+
+一方面，在 CDC 中每个 linear map 必然是 additive 的 cite:[cockett2022linearizing]（Lemma 2.6(i)）：由 [CD.2] 以及 stem:[(f \circ \pi_2) \circ \langle 0_{C, A}, z \rangle = f \circ z]，对任意 linear map stem:[f : A \to B] 与 stem:[x, y : C \to A]，
+
+[stem]
+++++
+f \circ (x + y) = (f \circ \pi_2) \circ \langle 0, x + y \rangle = \mathbf{D}[f] \circ \langle 0, x + y \rangle = \mathbf{D}[f] \circ \langle 0, x \rangle + \mathbf{D}[f] \circ \langle 0, y \rangle = f \circ x + f \circ y
+++++
+
+同理 stem:[f \circ 0 = (f \circ \pi_2) \circ \langle 0, 0 \rangle = \mathbf{D}[f\] \circ \langle 0, 0 \rangle = 0]。不仅如此，公理 [CD.2] 确实独立于其余六条公理：在 stem:[\mathbf{Smooth}] 上如果人为定义 stem:[\widetilde{\mathbf{D}}[f\] := f \circ \pi_2]，则 stem:[\widetilde{\mathbf{D}}[\widetilde{\mathbf{D}}[f\]\] = f \circ \pi_2 \circ \pi_2] 总是提取四元组的第四分量，于是 [CD.6] 两端同得 stem:[f \circ z]、[CD.7] 两端同得 stem:[f \circ 0]（即使 stem:[f(0) \neq 0] 也恒等），其余 [CD.1]、[CD.3]–[CD.5] 同样成立，且所有态射都满足 stem:[\widetilde{\mathbf{D}}[f\] = f \circ \pi_2]；但它对 stem:[f(u) = u^2] 违反 [CD.2] 的可加性，对 stem:[f(u) = u + 1] 违反保零性。因此去掉 [CD.2] 后，其余六条公理既不能保证导数对切向量可加，也不能从 stem:[\mathbf{D}[f\] = f \circ \pi_2] 推出 stem:[f] 是 additive 的。
+
+另一方面，在合法的 CDC 内部，additive 与 linear 在概念上也并不等价。考虑有限域 stem:[\mathbb{F}_2] 上的多项式范畴 stem:[\mathbf{Poly}_{\mathbb{F}_2}]：对象为自然数 stem:[n \in \mathbb{N}]，态射 stem:[n \to m] 是 stem:[\mathbb{F}_2[x_1, \dots, x_n\]] 中的 stem:[m]-元组，微分组合子定义为多项式的形式微分（这一构造在任意交换半环上都满足 [CD.1]–[CD.7] cite:[blute2009cartesian]）。取 Frobenius 多项式 stem:[f(x) = x^2 : 1 \to 1]：
+
+* 因为特征为 stem:[2]，对任意 stem:[k] 元形式多项式 stem:[u, v \in \mathbb{F}_2[x_1, \dots, x_k\]] 都有 stem:[(u + v)^2 = u^2 + 2uv + v^2 = u^2 + v^2] 且 stem:[0^2 = 0]，因此 stem:[f] 是 additive 的；
+* 但按形式求导，stem:[\mathbf{D}[f\](x, y) = 2xy = 0]，而作为形式多项式 stem:[(f \circ \pi_2)(x, y) = y^2 \neq 0]，因此 stem:[f] 不是 linear 的。
+
+合起来看，前一个反例证明了公理 [CD.2] 独立于其余六条公理，后一个反例则在合法 CDC 中证明了 additive 与 linear 并非同一概念，因此不能把 [CD.6] 当作 [CD.2] 的语义重复。
+
+== 切丛函子：将链式法则转化为函子性
+
+=== 构造与泛性质
+
+微分组合子 stem:[\mathbf{D}] 本身并不是函子：给定可复合态射 stem:[A \xrightarrow{f} B \xrightarrow{g} C]，导数 stem:[\mathbf{D}[f\] : A \times A \to B] 与 stem:[\mathbf{D}[g\] : B \times B \to C] 的陪域与定义域不匹配，无法直接复合。从 \eqref{eq:cd5-chain} 可以看出原因：计算复合函数在 stem:[(a, b)] 处的微分时，外层导数 stem:[\mathbf{D}[g\]] 不仅需要内层导数值 stem:[\mathbf{D}[f\](a, b)]，还需要内层原函数值 stem:[f(a)] 作为新的基点。只要把原函数值与导数值打包成二元组同时向下传递，类型就能闭合。
+
+**定义 2（切丛函子）** cite:[lemay2021exponential,galal2024combining]（原论文 Definition 2.2）：对任意 Cartesian differential category stem:[\mathbb{C}]，切丛函子是自函子 stem:[\mathbf{T} : \mathbb{C} \to \mathbb{C}]，对象上取 stem:[\mathbf{T}(A) = A \times A]（单对象常简记作 stem:[\mathbf{T}A]），态射 stem:[f : A \to B] 上定义为切映射
+
+++++
+\begin{equation}\label{eq:tangent-def}
+\mathbf{T}(f) := \bigl\langle f \circ \pi_1,\; \mathbf{D}[f] \bigr\rangle : A \times A \longrightarrow B \times B
+\end{equation}
+++++
+
+用 term calculus 表达即
+
+[stem]
+++++
+\mathbf{T}(f)(a, b) = \left(f(a),\; \frac{\mathsf{d}f(x)}{\mathsf{d}x}(a) \cdot b\right)
+++++
+
+由有限积的泛性质，\eqref{eq:tangent-def} 表明 stem:[\mathbf{T}(f)] 是唯一同时满足如下两条投影等式的态射（见 <<fig:tangent-functor>>(a)）：
+
+++++
+\begin{equation}\label{eq:tangent-proj}
+\pi_1 \circ \mathbf{T}(f) = f \circ \pi_1, \qquad \pi_2 \circ \mathbf{T}(f) = \mathbf{D}[f]
+\end{equation}
+++++
+
+第二条等式说明，只要对切丛函子后复合 stem:[\pi_2]，就能随时还原微分组合子。特别地，如果 stem:[k : A \to B] 是 linear map（即 stem:[\mathbf{D}[k\] = k \circ \pi_2]），直接代入 \eqref{eq:tangent-def} 就得到 stem:[\mathbf{T}(k) = \langle k \circ \pi_1, k \circ \pi_2 \rangle = k \times k] cite:[lemay2021exponential]（Lemma 2(iii)）。这条性质表明 stem:[\mathbf{T}] 将 linear map 映为两份独立并行执行，后文在无减法语义模型中验证相容性时会再次用到。
+
+[[fig:tangent-functor]]
+.切丛函子的泛性质构造 (a) 与函子复合及链式法则的对应关系 (b)
+image::combining-fixpoint-and-differentiation/diagram-1.svg[切丛函子构造与链式法则交换图, align=center]
+
+=== 函子性与链式法则的等价性
+
+原论文在 Definition 2.2 之后指出：stem:[\mathbf{T}] 保持复合当且仅当 stem:[\mathbf{D}] 满足链式法则 [CD.5]。为避免预设 [CD.5] 造成循环，把语境放回任意 Cartesian left additive category stem:[\mathbb{C}]：给定任意算子族 stem:[\mathbf{D} : \mathbb{C}(A, B) \to \mathbb{C}(A \times A, B)]，按 \eqref{eq:tangent-def} 定义态射赋值 stem:[\mathbf{T}(f) := \langle f \circ \pi_1, \mathbf{D}[f\] \rangle]（此时投影等式 \eqref{eq:tangent-proj} 仅由有限积的泛性质成立，不依赖任何微分公理）。
+
+首先验证 stem:[\mathbf{T}] 保持恒等态射。由 \eqref{eq:tangent-def}，stem:[\mathbf{T}(1_A) = \langle 1_A \circ \pi_1, \mathbf{D}[1_A\] \rangle = \langle \pi_1, \mathbf{D}[1_A\] \rangle]，因此 stem:[\mathbf{T}(1_A) = \langle \pi_1, \pi_2 \rangle = 1_{\mathbf{T}A}] 当且仅当 stem:[\mathbf{D}[1_A\] = \pi_2]（即 [CD.3] 的第一式）。
+
+接着对任意 stem:[f : A \to B] 与 stem:[g : B \to C] 检验复合（对照 <<fig:tangent-functor>>(b)，上方弧线表示函子复合，经 stem:[\pi_2] 投影的下方三角形对应链式法则）：
+
+* **由 [CD.5] 推出函子复合**：利用预复合对配对的分配律及 \eqref{eq:tangent-proj} 第一式，将 stem:[\mathbf{T}(g) \circ \mathbf{T}(f)] 展开为
++
+[stem]
+++++
+\begin{aligned}
+\mathbf{T}(g) \circ \mathbf{T}(f)
+&= \bigl\langle g \circ \pi_1, \mathbf{D}[g] \bigr\rangle \circ \mathbf{T}(f) \\
+&= \bigl\langle g \circ \pi_1 \circ \mathbf{T}(f),\; \mathbf{D}[g] \circ \mathbf{T}(f) \bigr\rangle \\
+&= \bigl\langle g \circ f \circ \pi_1,\; \mathbf{D}[g] \circ \langle f \circ \pi_1, \mathbf{D}[f] \rangle \bigr\rangle
+\end{aligned}
+++++
++
+根据 [CD.5]（\eqref{eq:cd5-chain}），第二分量恰好等于 stem:[\mathbf{D}[g \circ f\]]，因此 stem:[\mathbf{T}(g) \circ \mathbf{T}(f) = \langle g \circ f \circ \pi_1, \mathbf{D}[g \circ f\] \rangle = \mathbf{T}(g \circ f)]。
+* **由函子复合推出 [CD.5]**：反过来，如果 stem:[\mathbf{T}(g \circ f) = \mathbf{T}(g) \circ \mathbf{T}(f)]，对等式两端后复合 stem:[\pi_2] 并利用 \eqref{eq:tangent-proj} 第二式（如 <<fig:tangent-functor>>(b) 下半三角形所示），可得
++
+++++
+\begin{equation}\label{eq:chain-via-T}
+\mathbf{D}[g \circ f] = \pi_2 \circ \mathbf{T}(g \circ f) = \pi_2 \circ \mathbf{T}(g) \circ \mathbf{T}(f) = \mathbf{D}[g] \circ \mathbf{T}(f)
+\end{equation}
+++++
++
+展开 stem:[\mathbf{T}(f) = \langle f \circ \pi_1, \mathbf{D}[f\] \rangle] 就还原 \eqref{eq:cd5-chain}。
+
+微积分的链式法则由此化归为一个纯范畴性质：在 [CD.3] 保证保持恒等态射的前提下，stem:[\mathbf{T}] 构成自函子当且仅当 [CD.5] 成立。
+
+=== 微分几何直觉与前向自动微分
+
+“切丛函子”得名于微分几何与 tangent category 理论：Cockett 与 Cruttwell 证明，每个 CDC 都自然是 tangent category cite:[cockett2014differential]（Proposition 4.7）。在欧氏空间 stem:[A = \mathbb{R}^n] 上，每一点 stem:[x \in A] 处的切空间 stem:[T_x A] 都同构于 stem:[\mathbb{R}^n]，几何切丛 stem:[TA = \coprod_{x \in A} T_x A] 平凡化为乘积 stem:[A \times A]（对应范畴记号中的 stem:[\mathbf{T}A = A \times A]）。对光滑映射 stem:[f : A \to B]（stem:[B = \mathbb{R}^m]），如果 stem:[\gamma : \mathbb{R} \to A] 是经过 stem:[x] 且瞬时速度为 stem:[v] 的光滑曲线（stem:[\gamma(0) = x, \gamma'(0) = v]），则像曲线 stem:[f \circ \gamma] 在 stem:[t = 0] 处的位置与速度分别为 stem:[f(x)] 与 stem:[\mathrm{d}f_x(v)]，正是
+
+[stem]
+++++
+\mathbf{T}(f)\bigl(\gamma(0), \gamma'(0)\bigr) = \bigl((f \circ \gamma)(0),\; (f \circ \gamma)'(0)\bigr)
+++++
+
+在程序设计语言语义中，stem:[\mathbf{T}] 对应**前向自动微分**（forward-mode automatic differentiation，即对偶数 dual numbers 语义）：把任意一阶程序 stem:[f : A \to B] 机械地变换为同步传播原值与切向量的切映射 stem:[\mathbf{T}(f) : \mathbf{T}A \to \mathbf{T}B]。函子性 stem:[\mathbf{T}(g \circ f) = \mathbf{T}(g) \circ \mathbf{T}(f)] 保证这种变换是 compositional 的：复合程序的切映射直接等于各子程序切映射的复合。
+
+以 OCaml 写出基本算术运算的对偶数版本，并据此组合出导言中 stem:[f(x, y) = 1 - x^2 y] 的切映射 stem:[\mathbf{T}(f)]：
+
+[source,ocaml]
+----
+type dual = float * float
+
+let const v : dual = (v, 0.)
+let sub (x, dx) (y, dy) : dual = (x -. y, dx -. dy)
+let mul (x, dx) (y, dy) : dual = (x *. y, dx *. y +. x *. dy) <1>
+
+let t_f ((x, y), (a, b)) : dual =
+  let tx = (x, a) and ty = (y, b) in <2>
+  sub (const 1.) (mul (mul tx tx) ty) <3>
+----
+<1> `mul` 按对偶数形式接收两个 `(值, 切向量)` 对，相当于对乘法态射 stem:[m(x, y) = xy] 取切映射、重排参数后再柯里化。
+<2> 将输入 stem:[((x, y), (a, b)) \in \mathbf{T}(\mathbb{R} \times \mathbb{R})] 拆包重排为两个独立对偶数 stem:[(x, a), (y, b) \in \mathbf{T}\mathbb{R} \times \mathbf{T}\mathbb{R}]；这一步交换中间两个分量的操作，正是后文规范同构 stem:[c : \mathbf{T}A \times \mathbf{T}X \xrightarrow{\sim} \mathbf{T}(A \times X)] 的逆同构 stem:[c^{-1}]（两者互逆，都是交换中间两分量的对合同构）。
+<3> 逐步展开 `mul tx tx` 得 stem:[(x^2, 2xa)]，再与 `ty` 相乘，最后用 `(1., 0.)` 减去所得乘积，输出恰好为 stem:[(1 - x^2 y,\; -2xya - x^2 b)]，与 \eqref{eq:intro-tangent} 完全一致。
+
+当语言只有纯函数复合与基本运算时，函子 stem:[\mathbf{T}] 已经完整刻画了前向自动微分。一旦语言再加入递归不动点算子，下一个问题随之出现：stem:[\mathbf{T}] 应当如何作用于不动点？
+
+== 回到不动点：从参数化不动点到 Differential-Fixpoint Rule
+
+=== 为什么需要参数化不动点算子
+
+在带终对象的范畴里，最朴素的无参数不动点算子（basic fixpoint operator）cite:[simpson2000complete]（Definition 2.1）将每个自态射 stem:[f : X \to X] 映为一个满足 stem:[f \circ \mathbf{fix}(f) = \mathbf{fix}(f)] 的点 stem:[\mathbf{fix}(f) : \top \to X]。但在 CDC 中，对无参数不动点求导只能得到平凡结果。由 \eqref{eq:point-der-zero} 可知，任意点 stem:[p : \top \to X] 的导数恒为零，由此直接得到原论文的 Lemma 3.1 cite:[galal2024combining]：
+
+**引理 1（Lemma 3.1）**：在带无参数不动点算子的 CDC 中，对任意自态射 stem:[f : X \to X]，恒有 stem:[\mathbf{D}[\mathbf{fix}(f)\] = 0]。
+
+直观上，不带参数的递归只定义一个常值，求导自然只得零；而且由于 CDC 不假设存在函数空间（internal hom），无法像笛卡尔闭范畴那样先把参数 stem:[A] 柯里化进函数类型后再施加无参数不动点。因此，要对递归定义的函数求导，不动点算子必须显式携带外部参数上下文 stem:[A]。
+
+**定义 3（参数化不动点算子）** cite:[simpson2000complete,galal2024combining]（原论文 Definition 3.2）：对具有有限积的范畴 stem:[\mathbb{C}]，一个参数化不动点算子是由对象对索引的函数族
+
+[stem]
+++++
+\mathbf{fix}_A^X : \mathbb{C}(A \times X, X) \longrightarrow \mathbb{C}(A, X), \qquad
+\dfrac{f : A \times X \to X}{\mathbf{fix}_A^X(f) : A \to X}
+++++
+
+满足以下两条公理：
+
+. **Parametrized fixpoint axiom**：对所有 stem:[f : A \times X \to X]，
++
+++++
+\begin{equation}\label{eq:param-fix-ax}
+f \circ \bigl\langle 1_A,\; \mathbf{fix}_A^X(f) \bigr\rangle = \mathbf{fix}_A^X(f)
+\end{equation}
+++++
+. **Naturality axiom**：对所有 stem:[g : A \to B] 与 stem:[f : B \times X \to X]，
++
+[stem]
+++++
+\mathbf{fix}_B^X(f) \circ g = \mathbf{fix}_A^X\bigl(f \circ (g \times 1_X)\bigr)
+++++
+
+为与原论文 Section 3 统一记号，下文在 term calculus 中按对象字母配对变量：stem:[a, b] 始终表示外部参数 stem:[A] 及其切向量，stem:[x, y] 始终表示递归变量 stem:[X] 及其切向量，分别对应开头一维微积分例子中的 stem:[x, a] 与 stem:[y, b]。在此约定下，记 stem:[\mathbf{fix}_A^X(f)(a) = \mu x.\, f(a, x)]，其中 stem:[x] 为绑定变量。这里的 stem:[\mu] 泛指任意满足定义 3 的参数化不动点算子，并不特指序论意义下的最小不动点。由此，\eqref{eq:param-fix-ax} 写成原论文式 (4)：
+
+[stem]
+++++
+f\bigl(a,\; \mu x.\, f(a, x)\bigr) = \mu x.\, f(a, x)
+++++
+
+自然性公理则表示替换上下文参数 stem:[g] 与求不动点可交换，即 stem:[(\mu x.\, f(b, x))[b := g(a)\] = \mu x.\, f(g(a), x)]。
+
+=== 纯范畴推导与中间分量置换 stem:[c]
+
+现在完全不借助实数与矩阵，仅用 CDC 公理重新推导导言中的微分不动点方程。设 stem:[f : A \times X \to X]，记其参数化不动点为 stem:[g := \mathbf{fix}_A^X(f) : A \to X]。对 \eqref{eq:param-fix-ax} 即 stem:[g = f \circ \langle 1_A, g \rangle] 两端施加微分组合子 stem:[\mathbf{D}]，依次应用链式法则 \eqref{eq:chain-via-T}、stem:[\mathbf{T}] 的定义 \eqref{eq:tangent-def}、预复合对配对的分配律以及前文由 [CD.3]、[CD.4] 导出的 \eqref{eq:der-graph}：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{D}[g]
+&= \mathbf{D}\bigl[f \circ \langle 1_A, g \rangle\bigr] \\
+&= \mathbf{D}[f] \circ \mathbf{T}\bigl(\langle 1_A, g \rangle\bigr) \\
+&= \mathbf{D}[f] \circ \Bigl\langle \langle 1_A, g \rangle \circ \pi_1,\; \mathbf{D}\bigl[\langle 1_A, g \rangle\bigr] \Bigr\rangle \\
+&= \mathbf{D}[f] \circ \Bigl\langle \langle \pi_1, g \circ \pi_1 \rangle,\; \bigl\langle \pi_2, \mathbf{D}[g] \bigr\rangle \Bigr\rangle
+\end{aligned}
+++++
+
+令首尾两端作用于广义元素 stem:[\langle a, b \rangle : C \to A \times A] 并代入 stem:[g(a) = \mu x.\, f(a, x)]，两个内层配对分别给出基点 stem:[(a, \mu x.\, f(a, x))] 与切向量 stem:[(b, \mathbf{D}[g\](a, b))]。以 stem:[(u, v)] 表示乘积定义域 stem:[A \times X] 的绑定变量对，翻译为 term calculus 即得原论文式 (5)：
+
+++++
+\begin{equation}\label{eq:cat-der-fix}
+\frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b
+= \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}\bigl(a,\; \mu x.\, f(a, x)\bigr) \cdot \left(b,\; \frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b\right)
+\end{equation}
+++++
+
+在 stem:[\mathbf{Smooth}] 的一维情形（stem:[A = X = \mathbb{R}]）中取 stem:[b = 1] 并将 stem:[a] 改记回 stem:[x]，\eqref{eq:cat-der-fix} 逐项退化为导言中的 \eqref{eq:intro-der}。
+
+与开头从一维导数方程 \eqref{eq:intro-der} 推进到切映射 \eqref{eq:intro-tangent} 的路径平行，接下来要把 stem:[g] 与 stem:[\mathbf{D}[g\]] 合并成 stem:[\mathbf{T}(g) = \langle g \circ \pi_1, \mathbf{D}[g\] \rangle : \mathbf{T}A \to \mathbf{T}X]，并表述为 stem:[\mathbf{T}(f)] 的参数化不动点。导言的一维例子掩盖了一个类型细节：当四个分量全取 stem:[\mathbb{R}] 时，无论参数如何排列，定义域表面上都是四个 stem:[\mathbb{R}] 的乘积；一旦抽象为任意对象 stem:[A] 与 stem:[X]，参数分组顺序就不能混写。
+
+具体核对类型：给定 stem:[f : A \times X \to X]，应用切丛函子得到
+
+[stem]
+++++
+\mathbf{T}(f) : \mathbf{T}(A \times X) = (A \times X) \times (A \times X) \longrightarrow X \times X = \mathbf{T}X
+++++
+
+这里 stem:[\mathbf{T}(A \times X)] 按“（整体基点，整体切向量）”分组为 stem:[((a, x), (b, y))]。但如果要对 stem:[\mathbf{T}(f)] 应用参数化不动点算子 stem:[\mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}]，输入必须按“（参数对偶数，递归变量对偶数）”分组为外部参数 stem:[\mathbf{T}A = A \times A] 与递归变量 stem:[\mathbf{T}X = X \times X] 的乘积 stem:[\mathbf{T}A \times \mathbf{T}X = (A \times A) \times (X \times X)]——正好与前文 OCaml 代码把输入拆成 `tx`、`ty` 的重排互为逆过程。为此，引入交换中间两个分量的规范同构
+
+[stem]
+++++
+c := \langle \pi_1 \times \pi_1,\; \pi_2 \times \pi_2 \rangle : (A \times A) \times (X \times X) \xrightarrow{\;\sim\;} (A \times X) \times (A \times X)
+++++
+
+stem:[c] 将 stem:[((a, b), (x, y))] 映为 stem:[((a, x), (b, y))]；略去乘积结合律括号时，即原论文的四元配对 stem:[c = \langle \pi_1, \pi_3, \pi_2, \pi_4 \rangle]。同时，stem:[c : \mathbf{T}A \times \mathbf{T}X \xrightarrow{\sim} \mathbf{T}(A \times X)] 也是表明 stem:[\mathbf{T}] 保持二元积的规范同构 cite:[lemay2021exponential]。
+
+预复合 stem:[c] 后，态射 stem:[\mathbf{T}(f) \circ c : \mathbf{T}A \times \mathbf{T}X \to \mathbf{T}X] 的类型就与 stem:[\mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}] 匹配。利用乘积-配对恒等式 stem:[(h \times k) \circ \langle u, v \rangle = \langle h \circ u, k \circ v \rangle] 直接展开 stem:[c \circ \langle 1_{\mathbf{T}A}, \mathbf{T}(g) \rangle] 的两个分量，并依次代入 \eqref{eq:tangent-proj} 与 \eqref{eq:der-graph}：
+
+[stem]
+++++
+\begin{aligned}
+(\pi_1 \times \pi_1) \circ \bigl\langle 1_{\mathbf{T}A}, \mathbf{T}(g) \bigr\rangle
+&= \bigl\langle \pi_1 \circ 1_{\mathbf{T}A},\; \pi_1 \circ \mathbf{T}(g) \bigr\rangle
+= \langle \pi_1, g \circ \pi_1 \rangle
+= \langle 1_A, g \rangle \circ \pi_1 \\
+(\pi_2 \times \pi_2) \circ \bigl\langle 1_{\mathbf{T}A}, \mathbf{T}(g) \bigr\rangle
+&= \bigl\langle \pi_2 \circ 1_{\mathbf{T}A},\; \pi_2 \circ \mathbf{T}(g) \bigr\rangle
+= \bigl\langle \pi_2, \mathbf{D}[g] \bigr\rangle
+= \mathbf{D}\bigl[\langle 1_A, g \rangle\bigr]
+\end{aligned}
+++++
+
+将两式配对，得到恒等式 stem:[c \circ \langle 1_{\mathbf{T}A}, \mathbf{T}(g) \rangle = \mathbf{T}(\langle 1_A, g \rangle)]。再结合 stem:[\mathbf{T}] 的函子性与不动点公理 stem:[f \circ \langle 1_A, g \rangle = g]，直接推出
+
+++++
+\begin{equation}\label{eq:Tg-is-a-fix}
+\bigl(\mathbf{T}(f) \circ c\bigr) \circ \bigl\langle 1_{\mathbf{T}A},\; \mathbf{T}(g) \bigr\rangle
+= \mathbf{T}(f) \circ \mathbf{T}\bigl(\langle 1_A, g \rangle\bigr)
+= \mathbf{T}\bigl(f \circ \langle 1_A, g \rangle\bigr)
+= \mathbf{T}(g)
+\end{equation}
+++++
+
+=== Differential-Fixpoint Rule 与 Tangent-Fixpoint Rule
+
+等式 \eqref{eq:Tg-is-a-fix} 说明 stem:[\mathbf{T}(\mathbf{fix}_A^X(f))] 是 stem:[\mathbf{T}(f) \circ c] 的“一个”参数化不动点。但同一方程可能有多个不动点，且定义 3 的自然性公理只约束上下文参数 stem:[A]，并不约束算子在递归对象 stem:[X] 与 stem:[\mathbf{T}X = X \times X] 之间的选择。例如取 stem:[f(a, x) = x]，任意态射 stem:[g : A \to X] 都是 stem:[f] 的不动点，而 stem:[\mathbf{T}(f) \circ c] 在递归变量上仍是恒等映射；即使固定了 stem:[g = \mathbf{fix}_A^X(f)]，任意形如 stem:[\langle g \circ \pi_1, h \rangle]（甚至 stem:[h = 0 \neq \mathbf{D}[g\]]）的态射都满足 stem:[\mathbf{T}(f) \circ c] 的不动点方程。因此，仅凭 CDC 公理与定义 3，既无法保证 stem:[\mathbf{T}(\mathbf{fix}_A^X(f))] 恰好等于算子 stem:[\mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}] 为 stem:[\mathbf{T}(f) \circ c] 选定的不动点，也无法保证其第二分量 stem:[\mathbf{D}[\mathbf{fix}_A^X(f)\]] 等于 stem:[\pi_2 \circ \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}(\mathbf{T}(f) \circ c)]。微分组合子与不动点算子之间的相容性必须作为独立公理提出 cite:[galal2024combining]（原论文 Definitions 3.3 与 3.4）。
+
+**定义 4（Differential-fixpoint rule 与 Cartesian differential fixpoint category）**：如果 CDC 上的参数化不动点算子 stem:[\mathbf{fix}] 对任意 stem:[f : A \times X \to X] 都满足如下等式，就称它满足 differential-fixpoint rule：
+
+++++
+\begin{equation}\label{eq:diff-fix-rule}
+\mathbf{D}\bigl[\mathbf{fix}_A^X(f)\bigr] = \pi_2 \circ \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}\bigl(\mathbf{T}(f) \circ c\bigr)
+\end{equation}
+++++
+
+在 term calculus 中写作
+
+[stem]
+++++
+\frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b
+= \pi_2\left(\mu(x, y).\left(f(a, x),\; \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}(a, x) \cdot (b, y)\right)\right)
+++++
+
+配备满足 \eqref{eq:diff-fix-rule} 的参数化不动点算子的 CDC，称为 Cartesian differential fixpoint category。
+
+**定义 5（Tangent-fixpoint rule）**：如果参数化不动点算子 stem:[\mathbf{fix}] 对任意 stem:[f : A \times X \to X] 都满足如下等式，就称它满足 tangent-fixpoint rule：
+
+++++
+\begin{equation}\label{eq:tangent-fix-rule}
+\mathbf{T}\bigl(\mathbf{fix}_A^X(f)\bigr) = \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}\bigl(\mathbf{T}(f) \circ c\bigr)
+\end{equation}
+++++
+
+在 term calculus 中写作
+
+[stem]
+++++
+\left(\mu x.\, f(a, x),\; \frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b\right)
+= \mu(x, y).\left(f(a, x),\; \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}(a, x) \cdot (b, y)\right)
+++++
+
+这意味着保积函子 stem:[(\mathbf{T}, c)] 是带参数化不动点范畴之间的同态（对应 cite:[bloom1993iteration] 余笛卡尔设定下同态定义的对偶版本）。
+
+<<fig:diff-fixpoint>> 对比了从 stem:[f : A \times X \to X] 出发的两条路径：上路先求不动点再施加 stem:[\mathbf{T}]，下路先施加 stem:[\mathbf{T}] 与置换 stem:[c] 再求不动点；tangent-fixpoint rule \eqref{eq:tangent-fix-rule} 要求两条路径在 stem:[\mathbf{T}A \to \mathbf{T}X] 处就完全相等，而 differential-fixpoint rule \eqref{eq:diff-fix-rule} 只要求两者经 stem:[\pi_2] 投影到第二分量后相等。
+
+[[fig:diff-fixpoint]]
+.Differential-fixpoint rule 与 tangent-fixpoint rule 的两条构造路径对照
+image::combining-fixpoint-and-differentiation/diagram-2.svg[Differential-fixpoint rule 与 tangent-fixpoint rule 的构造路径对照图, align=center]
+
+对照 <<fig:diff-fixpoint>> 右侧两条 stem:[\pi_2 \circ (-)] 箭头，由 \eqref{eq:tangent-proj} 第二式 stem:[\pi_2 \circ \mathbf{T}(-) = \mathbf{D}[-\]]，对 \eqref{eq:tangent-fix-rule} 两端后复合 stem:[\pi_2] 就推出 \eqref{eq:diff-fix-rule}（原论文 Lemma 3.5）。反过来，对于一般的参数化不动点算子，由 \eqref{eq:diff-fix-rule} 只能得出
+
+[stem]
+++++
+\mathbf{T}\bigl(\mathbf{fix}_A^X(f)\bigr) = \Bigl\langle \mathbf{fix}_A^X(f) \circ \pi_1,\; \pi_2 \circ \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}\bigl(\mathbf{T}(f) \circ c\bigr) \Bigr\rangle
+++++
+
+而 stem:[\mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}(\mathbf{T}(f) \circ c) = \bigl\langle \pi_1 \circ \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}(\mathbf{T}(f) \circ c),\; \pi_2 \circ \mathbf{fix}_{\mathbf{T}A}^{\mathbf{T}X}(\mathbf{T}(f) \circ c) \bigr\rangle] 的第一分量未必等于 stem:[\mathbf{fix}_A^X(f) \circ \pi_1]。因此两者在一般情形下未必等价，不过原论文尚未构造出满足前者却不满足后者的反例。Galal 与 Lemay 选用 \eqref{eq:diff-fix-rule} 作为定义公理，是因为 CDC 以 stem:[\mathbf{D}] 为核心，刻画新结构与 CDC 的相容性时自然优先规定导数公式；在更一般的 tangent category 中，\eqref{eq:tangent-fix-rule} 才是直接对应的公理。
+
+=== Conway 算子与三条规则的等价性
+
+在实际的不动点语义中，两条规则的差异往往消失。原论文 Section 4 考察了 **Conway 算子**：这种参数化不动点算子在具有有限积的范畴中与迹算子（trace operator）一一对应，除定义 3 外还满足跨不动点复合移位律（dinaturality）与 **Bekič 公理** cite:[hasegawa1997recursion,galal2024combining]。连通三条相容规则的关键正是 Bekič 公理——它相当于联立不动点方程组的高斯消元，在 term calculus 中写作：对任意 stem:[h : C \times X \times Y \to X] 与 stem:[k : C \times X \times Y \to Y]（上下文变量 stem:[z] 取值于 stem:[C]），
+
+[stem]
+++++
+\mu(x, y).\bigl(h(z, x, y),\, k(z, x, y)\bigr)
+= \Bigl(\mu x.\, h\bigl(z, x, \mu y.\, k(z, x, y)\bigr),\; \mu y.\, k\bigl(z, \mu x.\, h(z, x, \mu y'.\, k(z, x, y')), y\bigr)\Bigr)
+++++
+
+对任意 stem:[f : A \times X \to X]，取 stem:[C = \mathbf{T}A]、stem:[Y = X] 及上下文参数 stem:[z = (a, b)]，令 stem:[h(z, x, y) = f(a, x)] 且 stem:[k(z, x, y) = \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}(a, x) \cdot (b, y)]。因为 stem:[h] 不依赖第三个变量 stem:[y]（且 stem:[\mathbf{fix}] 在笛卡尔范畴中给出全域态射，投影消去律直接消去内层 stem:[\mu y.\, k(z, x, y)]），同时 stem:[h] 也不依赖切向量 stem:[b]（在无点形式下，定义 3 的自然性公理给出 stem:[\mathbf{fix}_{A \times A}^X(f \circ (\pi_1 \times 1_X)) = \mathbf{fix}_A^X(f) \circ \pi_1]），第一分量自动还原为 stem:[\mu x.\, f(a, x)]，从而得到原论文式 (9)：
+
+++++
+\begin{equation}\label{eq:bekic-decouple}
+\mu(x, y).\left(f(a, x),\; \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}(a, x) \cdot (b, y)\right)
+= \left(\mu x.\, f(a, x),\; \mu y.\, \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}\bigl(a,\; \mu x.\, f(a, x)\bigr) \cdot (b, y)\right)
+\end{equation}
+++++
+
+据此，Galal 与 Lemay 在 Proposition 4.5 中证明，对任意 Conway 算子，differential-fixpoint rule \eqref{eq:diff-fix-rule}、tangent-fixpoint rule \eqref{eq:tangent-fix-rule}，以及将导数直接写作单变量不动点的 **strong differential-fixpoint rule**
+
+++++
+\begin{equation}\label{eq:strong-diff-fix}
+\frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b
+= \mu y.\, \frac{\mathsf{d}f(u, v)}{\mathsf{d}(u, v)}\bigl(a,\; \mu x.\, f(a, x)\bigr) \cdot (b, y)
+\end{equation}
+++++
+
+三者等价（且证明仅用到 Bekič 公理与自然性公理）：tangent-fixpoint rule 推出 differential-fixpoint rule 已由 Lemma 3.5 证得；对 \eqref{eq:bekic-decouple} 两端取 stem:[\pi_2] 并代入 \eqref{eq:diff-fix-rule}，得到 \eqref{eq:strong-diff-fix}；再将 \eqref{eq:strong-diff-fix} 代回 \eqref{eq:bekic-decouple} 右端的第二分量，右端化为 stem:[\bigl(\mu x.\, f(a, x),\; \frac{\mathsf{d}\,\mu x.\, f(u, x)}{\mathsf{d}u}(a) \cdot b\bigr)]，从而回到 \eqref{eq:tangent-fix-rule}。对照开头把导数单独写成一元不动点方程 stem:[u = \frac{\partial f}{\partial x}(x, g(x)) + \frac{\partial f}{\partial y}(x, g(x)) \cdot u] 的写法，\eqref{eq:strong-diff-fix} 正是这种解耦思路的公理化版本：可以先求出原函数不动点 stem:[\mu x.\, f(a, x)]，再固定原解单独求解导数的单变量不动点。
+
+=== 无减法模型：从 stem:[\mathbf{Smooth}] 到 stem:[\mathbf{PW}^{\mathbb{S}}] 与 stem:[\mathbf{Rel}^{\mathbb{S}}_{!}]
+
+前文用于直观解释的 stem:[\mathbf{Smooth}] 虽然是典型的 CDC，却不具备全局参数化不动点算子（例如 stem:[f(x, y) = y + 1] 没有实数不动点），导言中的 stem:[f(x, y) = 1 - x^2 y] 只是恰好有全局光滑解的特例。
+
+Galal 与 Lemay 在 Section 7 中构造了多类真正的 Cartesian differential fixpoint category 模型，其中最具代表性的取自连续交换半环（continuous commutative semiring）stem:[\mathbb{S}]，即配备 cpo 结构、以零元为底且加法与乘法都 Scott 连续的交换半环，例如约定 stem:[0 \cdot \infty = 0] 的扩展非负实数 stem:[\overline{\mathbb{R}_{ + }}] 或布尔半环 stem:[\mathbb{B}]。一个直观的具体模型是 stem:[\mathbb{S}] 上的多元形式幂级数范畴 stem:[\mathbf{PW}^{\mathbb{S}}]：对象为自然数 stem:[n \in \mathbb{N}]，态射 stem:[n \to m] 为 stem:[n] 元形式幂级数的 stem:[m]-元组，微分组合子由形式偏导给出，参数化不动点由从 stem:[0] 出发的 Kleene 迭代给出 cite:[galal2024combining]（Section 7.3）。在 stem:[\mathbf{PW}^{\overline{\mathbb{R}_{ + }}}] 中，把开头例子的减号改为加号，考虑无减法的方程 stem:[f(x, y) = 1 + x^2 y]：无需减法与矩阵求逆，Kleene 迭代 stem:[y_0 = 0, y_{k+1} = 1 + x^2 y_k] 单调收敛到 stem:[g(x) = \sum_{n=0}^{\infty} x^{2n}]；与此同时，对切映射 stem:[\mathbf{T}(f)(x, y, a, b) = (1 + x^2 y,\; 2xya + x^2 b)] 从 stem:[(0, 0)] 出发迭代，第 stem:[k] 步恰得 stem:[(y_k(x), y_k'(x) \cdot a)]，同步收敛到 stem:[(g(x), g'(x) \cdot a)]。
+
+将有限元形式幂级数推广到任意集合，就得到线性逻辑的加权关系 co-Kleisli 范畴 stem:[\mathbf{Rel}^{\mathbb{S}}_{!}]（下标 stem:[!] 表示基范畴 stem:[\mathbf{Rel}^{\mathbb{S}}] 上的自由指数/有限多重集余单子），其有限集满子范畴对有限积封闭且等价于 stem:[\mathbf{PW}^{\mathbb{S}}] cite:[laird2013weighted,laird2016fixed,galal2024combining]。在 stem:[\mathbf{Rel}^{\mathbb{S}}_{!}] 中，Kleene 迭代得到的最小不动点算子同时也是唯一的 linearly uniform 参数化不动点算子，并且是 Conway 算子。所谓 linearly uniform，是指每个 linear map stem:[h : X \to Y]（在此范畴中恰好对应基范畴 stem:[\mathbf{Rel}^{\mathbb{S}}] 的态射）都保持不动点：对任意 stem:[f : A \times X \to X] 与 stem:[g : A \times Y \to Y]，如果 stem:[h \circ f = g \circ (1_A \times h)]，那么 stem:[h \circ \mathbf{fix}_A^X(f) = \mathbf{fix}_A^Y(g)]。
+
+按 Simpson 与 Plotkin 的定理 cite:[simpson2000complete]，这一算子可由基范畴 stem:[\mathbf{Rel}^{\mathbb{S}}] 上自函子族 stem:[!(A \times -)]（以及 stem:[!(A \times !(A \times -))]、stem:[!(A \times - \times -)]）的 bifree algebra 统一构造，并将每个不动点分解为经过 linear map 的复合；再借助前文 linear map 满足 stem:[\mathbf{T}(k) = k \times k] 的性质，就能统一证得 \eqref{eq:tangent-fix-rule} 与 \eqref{eq:diff-fix-rule}，并自然限制到 stem:[\mathbf{PW}^{\mathbb{S}}] 上。在以部分可和性取代全域加法的 Scott 相干微分范畴（不属于 CDC）的 co-Kleisli 范畴中，Ehrhard 也建立了与 \eqref{eq:tangent-fix-rule}（笛卡尔闭版本）相仿的相容等式 cite:[ehrhard2023coherent]（Theorem 5.29）。
+
+回到导言的问题：一旦借助切丛函子把隐式求导改写为 stem:[\mathbf{T}(f) \circ c] 的不动点方程，微分与递归的结合就不再依赖实分析中的减法与矩阵求逆，stem:[\mathbf{PW}^{\mathbb{S}}] 与 stem:[\mathbf{Rel}^{\mathbb{S}}_{!}] 这类无减法模型同样适用。
+
+== 参考文献
+
+bibliography::[]
