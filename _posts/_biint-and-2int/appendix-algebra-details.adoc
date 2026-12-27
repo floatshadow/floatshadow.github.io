@@ -1,0 +1,142 @@
+.展开正文：封闭性、残差伴随与 Oddsson 公式验算
+[%collapsible]
+====
+本附录补全正文中关于 twist-structure 的三处代数验证：子结构 \eqref{eq:tw-fi} 对蕴含的封闭性、强蕴含与融合的残差伴随及 N3 / N4 分化，以及 Oddsson 的 strong negation 公式 \eqref{eq:oddsson} 的代数验算。
+
+[.para-head]#stem:[\mathrm{Tw}(H, F, I)] 对蕴含运算的封闭性。# 对任意 implicative lattice stem:[H]、包含 stem:[\{a \lor (a \to c) \mid a, c \in H\}] 的滤子 stem:[F] 与任意理想 stem:[I]，\eqref{eq:tw-fi} 定义的子结构 stem:[\mathrm{Tw}(H, F, I)] 对 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 全部封闭（因而也对可项定义的 \eqref{eq:tw-strong-imp} 封闭）。其中 stem:[{\sim}_{\mathsf{N}}] 仅交换两分量，stem:[\land] 与 stem:[\lor] 的封闭性直接由分配律与滤子、理想对有限交并的封闭性得出。以蕴含为例，设 stem:[(a_1, a_2), (b_1, b_2) \in \mathrm{Tw}(H, F, I)]，需验证 stem:[(a_1 \to b_1, a_1 \land b_2)] 两分量的并属于 stem:[F]、交属于 stem:[I]：
+
+* **两分量的并属于 stem:[F]**：由分配律有 stem:[(a_1 \to b_1) \lor (a_1 \land b_2) = \bigl(a_1 \lor (a_1 \to b_1)\bigr) \land \bigl((a_1 \to b_1) \lor b_2\bigr)]。第一因子 stem:[a_1 \lor (a_1 \to b_1)] 按假设直接属于 stem:[F]（当 stem:[H] 是海廷代数时，stem:[a_1 \lor (a_1 \to b_1) \ge a_1 \lor \neg_H a_1 \in D(H) \subseteq F]，而反之任意稠密元 stem:[x \in D(H)] 都满足 stem:[x = x \lor (x \to 0)]，因此两条件等价）。第二因子方面，由于 stem:[b_1 \land a_1 \le b_1]，有 stem:[b_1 \le a_1 \to b_1]，进而 stem:[b_1 \lor b_2 \le (a_1 \to b_1) \lor b_2]；因为 stem:[b_1 \lor b_2 \in F] 且滤子向上闭，第二因子也属于 stem:[F]。两因子之交因此属于 stem:[F]。
+* **两分量的交属于 stem:[I]**：在任意 implicative lattice 中都有 stem:[a_1 \land (a_1 \to b_1) = a_1 \land b_1]，于是 stem:[(a_1 \to b_1) \land (a_1 \land b_2) = a_1 \land b_1 \land b_2 \le b_1 \land b_2 \in I]。由理想向下闭，该交属于 stem:[I]。
+
+[.para-head]#强蕴含与融合的残差伴随及 N3 / N4 分化。# 伴随式 \eqref{eq:tw-resid} 在任意 implicative lattice stem:[H] 上的 stem:[\mathrm{Tw}(H)]（及其任意子代数）中无条件成立。在 N4 中，stem:[*] 仍可存在幺元（例如全 stem:[\mathrm{Tw}(H)] 中的 stem:[(1, 1)]）；真正依赖 N3 无 glut 条件的，是顶元 stem:[(1, 0)] 作为 stem:[*] 的幺元（从而保证整性）以及简单恢复式 stem:[x \Rightarrow (x \Rightarrow y) = x \to y]（尤其依赖 stem:[b_1 \land b_2 = 0]）。逐项验证如下：
+
+. **残差伴随 \eqref{eq:tw-resid}**：任取 stem:[x = (a_1, a_2)]、stem:[y = (b_1, b_2)]、stem:[z = (c_1, c_2) \in \mathrm{Tw}(H)]，在 stem:[H] 中反复使用蕴含伴随 stem:[u \land v \le w \iff u \le v \to w]：
++
+[stem]
+++++
+\begin{aligned}
+x * y \le_t z
+&\iff a_1 \land b_1 \le c_1 \;\text{ 且 }\; c_2 \le (a_1 \to b_2) \land (b_1 \to a_2) \\
+&\iff a_1 \le b_1 \to c_1,\;\; a_1 \land c_2 \le b_2 \;\text{ 且 }\; b_1 \land c_2 \le a_2 \\
+&\iff a_1 \le (b_1 \to c_1) \land (c_2 \to b_2) \;\text{ 且 }\; b_1 \land c_2 \le a_2 \\
+&\iff x \le_t y \Rightarrow z
+\end{aligned}
+++++
++
+由 \eqref{eq:tw-strong-imp}，stem:[*] 显然可交换；直接展开三元结合可得 stem:[(x * y) * z] 的第一分量为 stem:[a_1 \land b_1 \land c_1]，第二分量为
++
+[stem]
+++++
+\bigl((a_1 \land b_1) \to c_2\bigr) \land \bigl((a_1 \land c_1) \to b_2\bigr) \land \bigl((b_1 \land c_1) \to a_2\bigr)
+++++
++
+对 stem:[x, y, z] 完全对称，所以 stem:[*] 满足结合律。结合 \eqref{eq:tw-resid} 与 stem:[\le_t] 的反对称性，对一切 stem:[u \in \mathrm{Tw}(H)] 都有
++
+[stem]
+++++
+\begin{aligned}
+u \le_t (x * y) \Rightarrow z
+&\iff u * (x * y) \le_t z \\
+&\iff (u * x) * y \le_t z \\
+&\iff u * x \le_t y \Rightarrow z \\
+&\iff u \le_t x \Rightarrow (y \Rightarrow z)
+\end{aligned}
+++++
++
+因此 stem:[(x * y) \Rightarrow z = x \Rightarrow (y \Rightarrow z)]；特别有 stem:[(x * x) \Rightarrow y = x \Rightarrow (x \Rightarrow y)]。
+. **幺元与整性（设 stem:[H] 为海廷代数）**：直接套用 \eqref{eq:tw-strong-imp} 计算 stem:[(1, 0)] 与 stem:[(1, 1)] 的作用：
++
+[stem]
+++++
+(1, 0) * (a_1, a_2) = \bigl(1 \land a_1,\; (1 \to a_2) \land (a_1 \to 0)\bigr) = (a_1,\; a_2 \land \neg_H a_1)
+++++
++
+同理 stem:[(a_1, a_2) \Rightarrow (0, 1) = (a_2 \land \neg_H a_1,\; a_1)]。在 N3（stem:[\mathrm{Tw}(H, F, \{0\})]）中，stem:[a_1 \land a_2 = 0] 等价于 stem:[a_2 \le \neg_H a_1]，因此 stem:[a_2 \land \neg_H a_1 = a_2]：stem:[(1, 0)] 是 stem:[*] 的幺元且 stem:[x \Rightarrow (0, 1) = {\sim}_{\mathsf{N}} x]。又因 stem:[(1, 0)] 是 stem:[\le_t] 的顶元且左伴随 stem:[*] 单调，有 stem:[x * y \le_t x * (1, 0) = x]，整性成立。相反，在全 twist-structure stem:[\mathrm{Tw}(H)] 中，对任意 stem:[(a_1, a_2)] 都有
++
+[stem]
+++++
+(1, 1) * (a_1, a_2) = \bigl(1 \land a_1,\; (1 \to a_2) \land (a_1 \to 1)\bigr) = (a_1,\; a_2 \land 1) = (a_1, a_2)
+++++
++
+因此幺元变为 stem:[(1, 1)]，它在 stem:[\le_t] 下严格低于顶元 stem:[(1, 0)]（只要 stem:[0 < 1]），整性在 stem:[x = (1, 1),\, y = (1, 0)] 处失效：stem:[(1, 1) * (1, 0) = (1, 0) \not\le_t (1, 1)]。
+. **N3 中的简单弱蕴含恢复式**：在 stem:[\mathrm{Tw}(H, F, \{0\})] 中任取 stem:[x = (a_1, a_2)]、stem:[y = (b_1, b_2)]。先算 stem:[x * x = (a_1,\; a_1 \to a_2)]：由 stem:[a_1 \land a_2 = 0]，对任意 stem:[c \in H]，如果 stem:[c \land a_1 \le a_2] 则 stem:[c \land a_1 = (c \land a_1) \land a_1 \le a_2 \land a_1 = 0]，反之 stem:[c \land a_1 \le 0 \le a_2] 显然成立，所以 stem:[a_1 \to a_2 = \neg_H a_1]，即 stem:[x * x = (a_1, \neg_H a_1)]。再由无 glut 条件 stem:[b_1 \land b_2 = 0] 得 stem:[b_1 \le \neg_H b_2]，于是 stem:[a_1 \to b_1 \le a_1 \to \neg_H b_2 = (a_1 \land b_2) \to 0 = b_2 \to \neg_H a_1]。代入 \eqref{eq:tw-strong-imp} 并结合第 1 步可得：
++
+[stem]
+++++
+\begin{aligned}
+x \Rightarrow (x \Rightarrow y)
+&= (x * x) \Rightarrow y \\
+&= \bigl((a_1 \to b_1) \land (b_2 \to \neg_H a_1),\; a_1 \land b_2\bigr) \\
+&= (a_1 \to b_1,\; a_1 \land b_2)
+ = x \to y
+\end{aligned}
+++++
+. **简单恢复式在 N4 中的 glut 反例**：在四元代数 stem:[\mathrm{Tw}(\mathbf{2})] 中取 stem:[x = (1, 0)]、stem:[y = (1, 1)]（此时 stem:[b_1 \land b_2 = 1 \neq 0]），则 stem:[x \to y = (1 \to 1,\; 1 \land 1) = (1, 1) \in D^{ + }]；但 stem:[x * x = (1,\; 1 \to 0) = (1, 0)]，于是
++
+[stem]
+++++
+\begin{aligned}
+x \Rightarrow (x \Rightarrow y)
+&= (x * x) \Rightarrow y
+ = (1, 0) \Rightarrow (1, 1) \\
+&= \bigl((1 \to 1) \land (1 \to 0),\; 1 \land 1\bigr)
+ = (0, 1) \neq (1, 1)
+\end{aligned}
+++++
++
+两者不仅在代数上不等，连是否落入指派真值集 stem:[D^{ + }] 也不同。
+. **N4 中用 stem:[\{\land, \Rightarrow\}] 恢复弱蕴含**：在 N4-lattice 与残差格序半群的项等价中，弱蕴含可由 stem:[\{\land, \Rightarrow\}] 统一定义 cite:[spinks2018paraconsistent,jarvinen2024nelson]。对任意 implicative lattice stem:[H] 与 stem:[x = (a_1, a_2),\, y = (b_1, b_2) \in \mathrm{Tw}(H, F, I)]，令 stem:[u \triangleq x \land (y \Rightarrow y)]（由封闭性知其仍属于 stem:[\mathrm{Tw}(H, F, I)]），按 \eqref{eq:tw-lat} 和 \eqref{eq:tw-strong-imp} 依次算出：
++
+[stem]
+++++
+\begin{aligned}
+y \Rightarrow y &= (1,\; b_1 \land b_2), \\
+u &= \bigl(a_1,\; a_2 \lor (b_1 \land b_2)\bigr), \\
+u * u &= \bigl(a_1,\; a_1 \to (a_2 \lor (b_1 \land b_2))\bigr)
+\end{aligned}
+++++
++
+结合第 1 步与 implicative lattice 中的伴随柯里化恒等式 stem:[b_2 \to (a_1 \to w) = (a_1 \land b_2) \to w]，stem:[u \Rightarrow (u \Rightarrow y) = (u * u) \Rightarrow y] 的第二分量为 stem:[a_1 \land b_2]，第一分量为 stem:[(a_1 \to b_1) \land \bigl((a_1 \land b_2) \to (a_2 \lor (b_1 \land b_2))\bigr)]。对任意 stem:[c \in H]，如果 stem:[c \le a_1 \to b_1]，则 stem:[c \land a_1 \le b_1]，从而 stem:[c \land a_1 \land b_2 \le b_1 \land b_2 \le a_2 \lor (b_1 \land b_2)]；因此 stem:[a_1 \to b_1 \le (a_1 \land b_2) \to (a_2 \lor (b_1 \land b_2))]。第一分量于是化简为 stem:[a_1 \to b_1]：
++
+[stem]
+++++
+\begin{aligned}
+u \Rightarrow (u \Rightarrow y)
+&= (u * u) \Rightarrow y \\
+&= \Bigl((a_1 \to b_1) \land \bigl((a_1 \land b_2) \to (a_2 \lor (b_1 \land b_2))\bigr),\; a_1 \land b_2\Bigr) \\
+&= (a_1 \to b_1,\; a_1 \land b_2)
+= x \to y
+\end{aligned}
+++++
+
+[.para-head]#Oddsson 的 strong negation 可定义公式的代数验证。# 在任意海廷代数 stem:[H] 的全 twist-structure stem:[\mathrm{Tw}(H)] 上，Oddsson cite:[oddsson2026strong] 给出的公式 \eqref{eq:oddsson} 定义的复合运算恰好等于 strong negation stem:[{\sim}_{\mathsf{N}}(a_1, a_2) = (a_2, a_1)]。记 stem:[x = (a_1, a_2) \in \mathrm{Tw}(H)]，逐项套用 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 和 \eqref{eq:tw-ops}，并利用海廷代数恒等式 stem:[a \to (a \land b) = a \to b]、stem:[a \land (a \to b) = a \land b] 以及 stem:[a \le b \to a]：
+
+[stem]
+++++
+\begin{aligned}
+x \to x &= (1,\; a_1 \land a_2), \qquad x \prec x = (a_1 \land a_2,\; 1) \\
+x \land \bigl(x \to (x \prec x)\bigr)
+  &= (a_1, a_2) \land \bigl(a_1 \to (a_1 \land a_2),\; a_1\bigr) \\
+  &= (a_1, a_2) \land (a_1 \to a_2,\; a_1)
+   = (a_1 \land a_2,\; a_1 \lor a_2) \\
+(x \to x) \prec x
+  &= (1,\; a_1 \land a_2) \prec (a_1, a_2) \\
+  &= \bigl(a_2,\; a_2 \to (a_1 \land a_2)\bigr)
+   = (a_2,\; a_2 \to a_1)
+\end{aligned}
+++++
+
+将最后两项按 \eqref{eq:tw-lat} 取并 stem:[\lor]：第一分量为 stem:[(a_1 \land a_2) \lor a_2 = a_2]（吸收律）；第二分量为
+
+[stem]
+++++
+\begin{aligned}
+(a_1 \lor a_2) \land (a_2 \to a_1)
+  &= \bigl(a_1 \land (a_2 \to a_1)\bigr) \lor \bigl(a_2 \land (a_2 \to a_1)\bigr) \\
+  &= a_1 \lor (a_2 \land a_1)
+   = a_1
+\end{aligned}
+++++
+
+由此得到 stem:[\Bigl(x \land \bigl(x \to (x \prec x)\bigr)\Bigr) \lor \bigl((x \to x) \prec x\bigr) = (a_2, a_1) = {\sim}_{\mathsf{N}} x]，且整个推导未用到常量 stem:[\bot, \top]，在任意 implicative lattice stem:[H] 上同样成立。
+====

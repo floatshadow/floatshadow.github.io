@@ -1,0 +1,44 @@
+[[sec-synthesis]]
+== 谱系总结与设计分野
+
+尽管 BiInt、Nelson 逻辑和 2Int 常在“双 + 直觉主义”的语境下并提，三者在谱系上分属两条路线。下表按语言结构、谱系关系与计算解释汇总三者的差异：
+
+[cols="1,2,2,2", options="header"]
+|===
+| 逻辑系统 | 联结词、蕴含与推演形式 | 与 constructible falsity 的关系 | Curry–Howard 计算对应
+
+| Nelson 逻辑（N3 / N4）
+| 在 stem:[\mathrm{Int}^{ + }] 上引入原始 strong negation stem:[{\sim}_{\mathsf{N}}]，单边推演 stem:[\Gamma \vdash C]（N3 含 explosion，N4 是 paraconsistent 的；弱蕴含 stem:[\to] 违背替换律，Nelson 强蕴含 stem:[\Rightarrow] \eqref{eq:nelson-strong-imp} 恢复全语言同余并满足残差伴随 \eqref{eq:tw-resid}）
+| 源头：直接对应双重 realizability stem:[\Vdash^{ + }] 与 stem:[\Vdash^-]，以 strong negation 在公式内编码证伪；代数模型为 Nelson algebra（N3，对应整残差格）与 N4-lattice（允许 glut，非整）
+| 纯函数式：在简单类型 stem:[\lambda]-演算上补全受否定复合公式的纯数据构造子与消去子（<<sec-computation,计算视角>>）
+
+| 2Int（Wansing）
+| 无原始 stem:[{\sim}_{\mathsf{N}}]，含 stem:[\to, \prec, \bot, \top]，双边推演 stem:[\Gamma; \Delta \vdash^\pm C]（先以自然演绎 N2Int 提出，后有 cut-free 演算 SC2Int）
+| 同一路线：以判断极性表达双轨证据，并含 stem:[\prec]，在 \eqref{eq:oddsson} 下与 stem:[\mathrm{N4}^\bot] 可定义等价（而非 N3）
+| 双类纯函数式演算 stem:[\lambda^{\mathsf{2Int}}]，并行刻画证明项与反驳项（<<sec-computation,计算视角>>）
+
+| BiInt（Rauszer）
+| 含 stem:[\to, \prec, \bot, \top]，单边推演（分裂为 wBIL 与 sBIL），co-negation stem:[{\sim} A = \top \prec A]
+| 独立路线：基于序对偶与向后回溯语义；stem:[{\sim}] 不要求直接反例，且不满足 constructible refutation
+| 需引入控制流效应（continuation、safe coroutine 或对称矢列命令），也可以通过极化获得强规范化项指派（<<sec-computation,计算视角>>）
+|===
+
+对比 BiInt 的定理集和 2Int 的证实侧定理集，两者互不包含。下面的公式在 BiInt 中有效，但在 2Int 中失效（反例都是单世界 gap 模型：第一式取 stem:[v^{ + }(w) = v^-(w) = \emptyset]，第二式取 stem:[v^{ + }(w) = \{p\}]、stem:[v^-(w) = \emptyset]）：
+
+[stem]
+++++
+p \lor {\sim} p, \qquad p \to \bigl(q \lor (p \prec q)\bigr)
+++++
+
+相反，下面的公式在 2Int 中有效，但在 BiInt 中失效：
+
+[stem]
+++++
+{\sim}\neg p \to p, \qquad (p \land {\sim} q) \to (p \prec q)
+++++
+
+在 2Int 中，前者由 \eqref{eq:2int-coneg} 和 \eqref{eq:2int-neg} 得 stem:[w \Vdash^{ + } {\sim}\neg p \iff w \Vdash^- \neg p \iff w \Vdash^{ + } p]，后者由 \eqref{eq:2int-coneg} 和 \eqref{eq:2int-coimp} 得前后件都等价于 stem:[w \Vdash^{ + } p \text{ 且 } w \Vdash^- q]；而在 BiInt 中，两者都在两世界链 stem:[w_0 < w_1] 上失效——前者取 stem:[V(p) = \{w_1\}] 考察 stem:[w_0]，后者取 stem:[V(p) = V(q) = \{w_1\}] 考察 stem:[w_1]。
+
+回顾整条谱系，两条路线的分歧已经写在名称前缀里。BiInt 中的“Bi”指代数格上的序对偶以及 Kripke 可达方向的向前/向后对称：它坚持单边真理，继续把证伪等同于“未证实”；为了在同一偏序上同时容纳 stem:[\land \dashv \to] 和 stem:[\prec \dashv \lor]，stem:[\prec] 必须回溯过去。由此得到的系统保有完整的 bi-Heyting algebra 对偶，并与拓扑边界以及基于 continuation 与 coroutine 的控制流计算直接相关；但代价是失去 disjunction property，且 co-negation 不满足 constructible refutation，局部与全局后承分裂为 wBIL 和 sBIL（<<app-wbil-sbil,附录 A>>），标准平面矢列演算也不再满足切消除，通常转向 display calculus、nested sequent 或 labelled sequent（或采用限制在子公式内的 analytic cut，见 <<app-biint-proof-theory,附录 B>>）。
+
+Nelson 逻辑到 2Int 则属于同一条可构造证伪路线。2Int 中的“2”指证实与证伪证据的双轨并行（double-barreled / bilateral）：两条关系各自随知识增长向前累积，所有联结词都不回溯过去。放弃单一偏序上的伴随对偶性后，co-negation 排中律与 stem:[\leftrightarrow] 替换律随之失效（需要时可通过强蕴含或强等价恢复同余），代数模型也变为海廷代数上的 twist-structure；反过来，普通 cut-free 矢列演算（<<app-2int-sequent,附录 C>>）、normal form theorem、disjunction property、constructible refutation 以及纯函数式证明–反驳演算都得以保留，局部与全局后承也不再分裂。

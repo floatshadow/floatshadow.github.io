@@ -1,0 +1,164 @@
+[[sec-biint]]
+== BiInt：单边序对偶与回溯语义
+
+=== Kripke 语义与回溯特性
+
+沿着单边序对偶的路线，BiInt 沿用与 Int 完全相同的 Kripke 模型 stem:[\mathcal{M} = (W, \le, V)] cite:[rauszer1977applications]：stem:[W] 为非空世界集合，stem:[\le] 为 stem:[W] 上的预序（自反、传递；限制为偏序不改变后承关系），赋值 stem:[V : \mathrm{Prop} \to \mathrm{Up}(W, \le)] 将每个原子命题映射到 stem:[(W, \le)] 的某个向上闭子集（即满足 persistence）。归纳定义世界 stem:[w \in W] 对公式的 forcing 关系 stem:[\mathcal{M}, w \Vdash A]（上下文明确时省去 stem:[\mathcal{M}]）：
+
+++++
+\begin{align}
+w &\Vdash p &&\iff w \in V(p) \nonumber \\
+w &\nVdash \bot, \qquad w \Vdash \top \nonumber \\
+w &\Vdash A \land B &&\iff w \Vdash A \text{ 且 } w \Vdash B \nonumber \\
+w &\Vdash A \lor B &&\iff w \Vdash A \text{ 或 } w \Vdash B \nonumber \\
+w &\Vdash A \to B &&\iff \forall v \ge w.\, (v \Vdash A \implies v \Vdash B) \label{eq:bi-kripke-imp} \\
+w &\Vdash A \prec B &&\iff \exists v \le w.\, (v \Vdash A \text{ 且 } v \nVdash B) \label{eq:bi-kripke-coimp}
+\end{align}
+++++
+
+如果按 stem:[\nVdash] 重写 \eqref{eq:bi-kripke-coimp}，就得到 stem:[w \nVdash A \prec B \iff \forall v \le w.\, (v \nVdash B \implies v \nVdash A)]，与 \eqref{eq:bi-kripke-imp} 形成镜像。同时，\eqref{eq:bi-kripke-coimp} 仍保持 persistence：如果 stem:[w \Vdash A \prec B] 且 stem:[w \le w']，那么存在 stem:[v \le w] 使 stem:[v \Vdash A] 且 stem:[v \nVdash B]，由传递性有 stem:[v \le w']，所以 stem:[w' \Vdash A \prec B]。将 stem:[A = \top] 代入 \eqref{eq:bi-kripke-coimp}，co-negation 读作“在过去某个认知阶段 stem:[B] 尚未得到证实”：
+
+[stem]
+++++
+w \Vdash {\sim} B \iff \exists v \le w.\, v \nVdash B
+++++
+
+相应地，复合否定 stem:[\neg{\sim} A] 展开为一次“先向前、再向后”的折返全称量化：
+
+++++
+\begin{equation}\label{eq:bi-zigzag}
+w \Vdash \neg{\sim} A
+\iff \forall v \ge w.\, v \nVdash {\sim} A
+\iff \forall v \ge w.\, \forall u \le v.\, u \Vdash A
+\end{equation}
+++++
+
+借用 Gödel–McKinsey–Tarski 翻译 stem:[\tau]，可以将 BiInt 映入时态模态逻辑 stem:[\mathsf{S4.t}]：保持 stem:[\bot, \top, \land, \lor] 不变，令 stem:[\tau(p) = \Box p]、stem:[\tau(A \to B) = \Box(\tau(A) \to \tau(B))]、stem:[\tau(A \prec B) = \Diamond^{-}(\tau(A) \land \neg\tau(B))]（右侧的 stem:[\to, \neg] 为 stem:[\mathsf{S4.t}] 中的经典布尔联结词，stem:[\Box, \Diamond] 沿 stem:[\le] 向前，stem:[\Box^{-}, \Diamond^{-}] 沿 stem:[\ge] 向后）。这一嵌入是忠实的 cite:[wolter1998logics]，且 stem:[\tau(\neg{\sim} A)] 等价于 stem:[\Box\Box^{-}\tau(A)]。
+
+=== 与 Int 的核心性质对比
+
+下面只看无前提的有效公式（记 stem:[\vDash_{\mathrm{BiInt}} A] 表示对一切模型 stem:[\mathcal{M}] 和世界 stem:[w] 都有 stem:[\mathcal{M}, w \Vdash A]），逐项对比 BiInt 与 Int 的核心性质。一旦引入前提集合，BiInt 的 Kripke 语义还会分化出两种后承关系：在同世界内保持真值的局部后承 stem:[\vDash_{\mathrm{wBIL}}]（wBIL）与在整个模型内保持有效性的全局后承 stem:[\vDash_{\mathrm{sBIL}}]（sBIL），完整刻画见 <<app-wbil-sbil,附录 A>>。
+
+[.para-head]#保守扩张（Conservative extension）。# BiInt 是 Int 的保守扩张——任意不含 stem:[\prec] 的公式在 BiInt 中有效，当且仅当它在 Int 中有效。因为 BiInt 和 Int 共享完全相同的 Kripke 模型，且对不含 stem:[\prec] 的公式，forcing 关系从未用到 \eqref{eq:bi-kripke-coimp}，两者的真值判定逐世界一致。
+
+[.para-head]#排中律。# 直觉主义排中律 stem:[A \lor \neg A] 在 Int 和 BiInt 中都不成立，但关于 co-negation 的排中律 stem:[A \lor {\sim} A] 在 BiInt 中总是有效，且系统并未退化为经典逻辑（为了避免与中间逻辑中指代 stem:[\neg A \lor \neg\neg A] 的 weak excluded middle 混淆，下文不称之为弱排中律）。对前者，两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 在 stem:[w_0] 处既不满足 stem:[p] 也不满足 stem:[\neg p]；对后者，任取模型与世界 stem:[w]，要么 stem:[w \Vdash A]，要么 stem:[w \nVdash A]——由 stem:[\le] 的自反性取 stem:[v = w]，就得到 stem:[w \Vdash {\sim} A]，因此 stem:[w \Vdash A \lor {\sim} A]。
+
+[.para-head]#Disjunction property。# 如果 stem:[\vdash A \lor B]，则 stem:[\vdash A] 或 stem:[\vdash B]；这一性质在 Int 中成立，但在 BiInt 中失效。正因为 stem:[\vDash_{\mathrm{BiInt}} p \lor {\sim} p] 总是成立，而对原子命题 stem:[p] 而言，stem:[\vDash_{\mathrm{BiInt}} p]（单世界 stem:[V(p) = \emptyset] 为反例）和 stem:[\vDash_{\mathrm{BiInt}} {\sim} p]（单世界 stem:[V(p) = \{w_0\}] 为反例）都不成立，disjunction property 随之失效。
+
+[.para-head]#矛盾律与次协调性。# stem:[(A \land \neg A) \to \bot] 在 Int 和 BiInt 中都有效，但关于 co-negation 的 stem:[(A \land {\sim} A) \to \bot] 在 BiInt 中失效，因此 stem:[{\sim}] 在单世界内是 **paraconsistent**（次协调）的。在上述两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 中，stem:[w_1 \Vdash p]；同时因为 stem:[w_0 \le w_1] 且 stem:[w_0 \nVdash p]，有 stem:[w_1 \Vdash {\sim} p]，所以 stem:[w_1 \Vdash p \land {\sim} p]，允许 stem:[A] 和 stem:[{\sim} A] 在同一世界共存。不过如 <<app-wbil-sbil,附录 A>> 所示，如果换成全局后承关系（sBIL），带前提的 stem:[A \land {\sim} A \vDash_{\mathrm{sBIL}} \bot] 反而成立。
+
+[.para-head]#Co-implication 的不可化约性。# stem:[A \prec B] 不能化约为 stem:[A \land {\sim} B] 或 stem:[A \land \neg B]。由 \eqref{eq:bi-kripke-coimp} 和 persistence 容易看出 stem:[(A \prec B) \to A] 和 stem:[(A \prec B) \to {\sim} B] 都有效，但反向公式 stem:[(A \land {\sim} B) \to (A \prec B)] 在两世界链 stem:[w_0 < w_1]、stem:[V(p) = V(q) = \{w_1\}] 的 stem:[w_1] 处失效：stem:[w_1] 同时满足 stem:[p] 和 stem:[{\sim} q]（由 stem:[w_0] 见证），却不存在同一个 stem:[v \le w_1] 使 stem:[v \Vdash p] 且 stem:[v \nVdash q]。类似地，stem:[(A \prec B) \to \neg B] 在 stem:[V(p) = \{w_0, w_1\}]、stem:[V(q) = \{w_1\}] 的 stem:[w_0] 处失效。
+
+[.para-head]#元逻辑性质与证明论门槛。# BiInt 仍具有有限模型性和可判定性 cite:[wolter1998logics]，也满足命题 Craig interpolation，但直接对偶化直觉主义规则得到的标准平面矢列演算无法满足切消除。插值方面，Rauszer 早期研究的是全局后承下的 deductive interpolation cite:[rauszer1980algebraic]（由 stem:[A \vDash_{\mathrm{sBIL}} B] 寻找仅含共有变元的 stem:[C] 使 stem:[A \vDash_{\mathrm{sBIL}} C] 且 stem:[C \vDash_{\mathrm{sBIL}} B]）；Craig interpolation 蕴含这一性质，但因为 sBIL 不满足标准演绎定理（详见 <<app-wbil-sbil,附录 A>>），反方向无法直接推出，命题 BiInt 的 Craig interpolation 后来由 Kowalski 和 Ono 借助 analytic cut 证得 cite:[kowalski2017analytic]。切消除障碍通常要靠 display calculus 或 nested sequent 解决（详见 <<app-biint-proof-theory,附录 B>>），在 Curry–Howard 对应下也会映射为控制流运算的上下文依赖约束（见 <<sec-computation,计算视角>>）。
+
+[cols="1,1,1,2", options="header"]
+|===
+| 逻辑性质 | Int | BiInt | 说明
+
+| 排中律
+| stem:[A \lor \neg A] 不成立
+| stem:[A \lor {\sim} A] 成立；stem:[A \lor \neg A] 不成立
+| 任意世界要么满足 stem:[A]，要么由自身见证 stem:[{\sim} A]，且未退化为经典逻辑
+
+| 矛盾律
+| stem:[(A \land \neg A) \to \bot] 成立
+| stem:[(A \land {\sim} A) \to \bot] 不成立
+| co-negation stem:[{\sim}] 允许 stem:[A] 与 stem:[{\sim} A] 在同一世界共存
+
+| Disjunction property
+| 成立
+| 失效
+| stem:[\vdash p \lor {\sim} p]，但 stem:[\nvdash p] 且 stem:[\nvdash {\sim} p]
+
+| 证明论结构
+| 单结论矢列演算 LJ
+| Display calculus / nested sequent
+| 直接对偶化的标准平面多结论矢列演算不满足切消除（见 <<app-biint-proof-theory,附录 B>>）
+|===
+
+=== Bi-Heyting Algebra 与基本结构
+
+Int 的代数模型是海廷代数，即每个元素 stem:[b] 对应的 stem:[\cdot \land b] 都有右伴随 stem:[b \to \cdot] 的有界格。**Bi-Heyting algebra**（Rauszer 原称 semi-Boolean algebra cite:[rauszer1974semi]）在此基础上补上 stem:[\lor] 的左伴随，是配备二元运算 stem:[\to] 和 stem:[\prec] 的有界格 stem:[(H, \land, \lor, 0, 1)]，对任意 stem:[a, b, c \in H] 满足两条 Galois connection：
+
+++++
+\begin{align}
+a \land b \le c &\iff a \le b \to c \label{eq:bi-ha-imp} \\
+a \prec b \le c &\iff a \le b \lor c \label{eq:bi-ha-coimp}
+\end{align}
+++++
+
+两式分别记作 stem:[\cdot \land b \dashv b \to \cdot] 和 stem:[\cdot \prec b \dashv b \lor \cdot]。和海廷代数一样，分配律无需单独列为公理：stem:[\cdot \land b] 是左伴随，所以保持所有存在的并，特别有 stem:[(a_1 \lor a_2) \land b = (a_1 \land b) \lor (a_2 \land b)]；对偶地，stem:[b \lor \cdot] 是右伴随，所以保持所有存在的交。
+
+如果把 stem:[H] 的偏序反转，互换 stem:[\land] 和 stem:[\lor]、stem:[0] 和 stem:[1]，得到的序对偶格 stem:[H^{\mathrm{op}}] 仍是 bi-Heyting algebra。在 stem:[H^{\mathrm{op}}] 中令 stem:[a \le^{\mathrm{op}} b \iff b \le a]，代入 \eqref{eq:bi-ha-coimp} 可得
+
+[stem]
+++++
+a \land^{\mathrm{op}} b \le^{\mathrm{op}} c
+\iff c \le a \lor b
+\iff c \prec b \le a
+\iff a \le^{\mathrm{op}} c \prec b
+++++
+
+因此 stem:[H^{\mathrm{op}}] 中的蕴含运算恰好是 stem:[b \to^{\mathrm{op}} c = c \prec b]，两种否定 stem:[\neg a = a \to 0] 和 stem:[{\sim} a = 1 \prec a] 也彼此互换。由 \eqref{eq:bi-ha-imp} 和 \eqref{eq:bi-ha-coimp}，stem:[\neg a] 是满足 stem:[x \land a = 0] 的最大元，stem:[{\sim} a] 是满足 stem:[a \lor x = 1] 的最小元。由这两条伴随式可以直接推出四条基本性质：
+
+. **关于 co-negation 的排中律**：在 \eqref{eq:bi-ha-coimp} 中取 stem:[1 \prec a \le 1 \prec a]，得 stem:[1 \le a \lor {\sim} a]（即 stem:[a \lor {\sim} a = 1]），从代数上印证了前文 Kripke 语义下的结论。
+. **两种否定的序关系**：将 stem:[1 = a \lor {\sim} a] 两端与 stem:[\neg a] 取交，利用分配律和 stem:[\neg a \land a = 0]，得
++
+[stem]
+++++
+\neg a = \neg a \land (a \lor {\sim} a) = (\neg a \land a) \lor (\neg a \land {\sim} a) = \neg a \land {\sim} a \le {\sim} a
+++++
++
+反之，如果对一切 stem:[a] 还有 stem:[{\sim} a \le \neg a]，则 stem:[1 = a \lor {\sim} a \le a \lor \neg a]，stem:[\neg a] 成为布尔补元，此时 stem:[H] 退化为布尔代数，且 stem:[a \to b = \neg a \lor b]、stem:[a \prec b = a \land \neg b]。
+. **双重否定链**：由 stem:[a \land \neg a \le 0] 和 \eqref{eq:bi-ha-imp} 得 stem:[a \le \neg\neg a]；由 stem:[1 \le {\sim} a \lor a] 和 \eqref{eq:bi-ha-coimp} 得 stem:[{\sim}{\sim} a = 1 \prec {\sim} a \le a]。再把 stem:[x = {\sim} a] 和 stem:[x = \neg a] 分别代入 stem:[\neg x \le {\sim} x]，就得到五元链：
++
+++++
+\begin{equation}\label{eq:bi-neg-chain}
+\neg{\sim} a \;\le\; {\sim}{\sim} a \;\le\; a \;\le\; \neg\neg a \;\le\; {\sim}\neg a
+\end{equation}
+++++
+. **内蕴模态伴随**：复合算子 stem:[{\sim}\neg] 和 stem:[\neg{\sim}] 构成一对 Galois connection（stem:[{\sim}\neg \dashv \neg{\sim}]）：
++
+++++
+\begin{equation}\label{eq:bi-modal-adj}
+\begin{aligned}
+{\sim}\neg a \le b
+&\iff 1 \prec \neg a \le b
+\iff 1 \le \neg a \lor b \\
+&\iff 1 \prec b \le \neg a
+\iff {\sim} b \land a \le 0
+\iff a \le \neg{\sim} b
+\end{aligned}
+\end{equation}
+++++
++
+由 \eqref{eq:bi-modal-adj}，stem:[\neg{\sim}] 是右伴随，所以单调且保持交运算：stem:[\neg{\sim} 1 = 1] 且 stem:[\neg{\sim}(a \land b) = \neg{\sim} a \land \neg{\sim} b]。由此直接得到模态逻辑中的 K 不等式：
++
+++++
+\begin{equation}\label{eq:bi-modal-k}
+\begin{gathered}
+\neg{\sim}(a \to b) \land \neg{\sim} a = \neg{\sim}\bigl((a \to b) \land a\bigr) \le \neg{\sim} b \\
+\implies \neg{\sim}(a \to b) \le \neg{\sim} a \to \neg{\sim} b
+\end{gathered}
+\end{equation}
+++++
+
+就具体例子而言，任意有限分配格都是 bi-Heyting algebra：此时所有交和并都存在，直接令 stem:[b \to c = \bigvee \{ x \mid x \land b \le c \}]、stem:[a \prec b = \bigwedge \{ x \mid a \le b \lor x \}] 即可。例如三元链 stem:[0 < m < 1] 上有 stem:[\neg m = 0]、stem:[{\sim} m = 1]，从而 stem:[m \lor \neg m = m \neq 1]、stem:[m \lor {\sim} m = 1]、stem:[m \land {\sim} m = m \neq 0]，既满足关于 co-negation 的排中律又不是布尔代数。
+
+对任意预序集 stem:[(W, \le)]，它的全体向上闭子集 stem:[\mathrm{Up}(W, \le)]（即 Alexandrov 拓扑的开集格）对任意并和任意交都封闭，因此按集合包含构成完备 bi-Heyting algebra。记 stem:[{\downarrow} S = \{ w \in W \mid \exists v \in S.\, w \le v \}]、stem:[{\uparrow} S = \{ w \in W \mid \exists v \in S.\, v \le w \}]，对任意 stem:[U, V \in \mathrm{Up}(W, \le)] 有
+
+[stem]
+++++
+U \to V = W \setminus {\downarrow}(U \setminus V), \qquad
+U \prec V = {\uparrow}(U \setminus V)
+++++
+
+验证第二式：如果向上闭集 stem:[Z] 满足 stem:[U \subseteq V \cup Z]，则 stem:[U \setminus V \subseteq Z]，由 stem:[Z] 向上封闭得到 stem:[{\uparrow}(U \setminus V) \subseteq Z]；反之直接有 stem:[U \subseteq V \cup {\uparrow}(U \setminus V)]，且 stem:[{\uparrow}(U \setminus V)] 自身向上封闭，所以 stem:[{\uparrow}(U \setminus V)] 正是满足 \eqref{eq:bi-ha-coimp} 的最小向上闭集。将这两个集合运算逐点展开，正好对应前文 Kripke 语义中的 \eqref{eq:bi-kripke-imp} 和 \eqref{eq:bi-kripke-coimp}。
+
+借助这一对应（记真值集 stem:[\llbracket A \rrbracket \triangleq \{w \in W \mid w \Vdash A\} \in \mathrm{Up}(W, \le)]），可以用极小 Kripke 模型逐段分离 \eqref{eq:bi-neg-chain} 中的全部四个不等号：在三世界倒 V 形框架 stem:[w_0 < w_2]、stem:[w_1 < w_2]（stem:[w_0, w_1] 不可比，顶元为 stem:[w_2]）上取 stem:[V(p) = \{w_0, w_2\}]，算出 stem:[\llbracket {\sim} p \rrbracket = \{w_1, w_2\}]、stem:[\llbracket {\sim}{\sim} p \rrbracket = \{w_0, w_2\}] 而 stem:[\llbracket \neg{\sim} p \rrbracket = \emptyset]，可见 stem:[\neg{\sim} p] 严格强于 stem:[{\sim}{\sim} p]；在两世界链 stem:[w_0 < w_1]、stem:[V(p) = \{w_1\}] 上有 stem:[\llbracket {\sim}{\sim} p \rrbracket = \emptyset \subsetneq \llbracket p \rrbracket \subsetneq \llbracket \neg\neg p \rrbracket = W]；在对偶的 V 形分叉框架 stem:[w_0 < w_1]、stem:[w_0 < w_2]（底元为 stem:[w_0]）上取 stem:[V(p) = \{w_1\}]，则 stem:[\llbracket \neg\neg p \rrbracket = \{w_1\} \subsetneq W = \llbracket {\sim}\neg p \rrbracket]。
+
+一般拓扑空间的开集格 stem:[\mathcal{O}(X)] 虽是完备海廷代数，却未必是 bi-Heyting algebra：在实直线 stem:[\mathbb{R}] 上取开集 stem:[V = \mathbb{R} \setminus \{0\}]，不存在包含 stem:[0] 的最小开集，因此 stem:[\mathbb{R} \prec V] 无定义。相反，闭集格 stem:[\mathcal{C}(X)] 构成 co-Heyting algebra，其中 stem:[F_1 \prec F_2 = \mathrm{cl}(F_1 \setminus F_2)]、stem:[{\sim} F = \mathrm{cl}(X \setminus F)]；Lawvere cite:[lawvere1991intrinsic] 由此将 stem:[\partial a \triangleq a \land {\sim} a] 称为 **co-Heyting boundary**，它在 stem:[\mathcal{C}(X)] 中就是闭集的拓扑边界，并在任意 bi-Heyting algebra 中满足 Leibniz 律 stem:[\partial(a \land b) = (\partial a \land b) \lor (a \land \partial b)]。
+
+在同余结构上，海廷代数中的任意格滤子 stem:[F] 都通过 stem:[(a, b) \in \theta_F \iff (a \to b) \land (b \to a) \in F] 唯一决定一个同余关系，而 bi-Heyting algebra 中的 stem:[\theta_F] 还必须与 stem:[\prec] 相容，这等价于 stem:[F] 对 stem:[\neg{\sim}] 封闭（如果 stem:[a \in F]，则 stem:[\neg{\sim} a \in F]）cite:[rauszer1974semi]。这一附加封闭条件正是 BiInt 带前提推演中局部后承（wBIL）与全局后承（sBIL）发生分裂的代数根源，完整证明与抽象代数逻辑刻画见 <<app-wbil-sbil,附录 A>>。
+
+在表示论上，任意 bi-Heyting algebra 都可通过其素滤子偏序集嵌入某个 stem:[\mathrm{Up}(W, \le)] cite:[rauszer1974semi]。

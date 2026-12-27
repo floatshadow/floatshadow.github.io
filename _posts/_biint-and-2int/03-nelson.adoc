@@ -1,0 +1,182 @@
+[[sec-nelson]]
+== Nelson 逻辑：Constructible Falsity 与 Strong Negation
+
+BiInt 在单一 forcing 关系下把证伪等同于“尚未证实”，由此带来语义上的向后回溯与多种性质上的不对称。另一条路线不再沿单边序对偶推进，而是直接追问：在构造主义下，什么才算对一个命题的直接反驳？
+
+=== 间接归谬、双重 Realizability 与 Kripke 语义
+
+在 Int 中没有独立的“假”概念，否定 stem:[\neg A \triangleq A \to \bot] 只是“假设 stem:[A] 成立会导出矛盾”。Nelson 在 1949 年指出 cite:[nelson1949constructible]，从可计算性与 Kleene realizability cite:[kleene1945interpretation] 来看，反驳命题有两种方式。以全称命题 stem:[\forall x.\, Q(x)] 为例：
+
+* **间接归谬（stem:[\neg\forall x.\, Q(x)]）**：证明“如果一切 stem:[x] 都满足 stem:[Q(x)]，就会引发矛盾”，未必指明哪个具体 stem:[x] 违反 stem:[Q]——在一阶 Int 中 stem:[\neg\forall x.\, Q(x) \to \exists x.\, \neg Q(x)] 不可证，在命题 Int 中 De Morgan 律 stem:[\neg(A \land B) \to (\neg A \lor \neg B)] 也不可证。
+* **Nelson 式 constructible falsity（stem:[{\sim}_{\mathsf{N}}\forall x.\, Q(x)]）**：直接给出具体反例，找出某个自然数 stem:[n] 并附上 stem:[Q(\bar{n})] 为假的构造性证据，从而使 stem:[{\sim}_{\mathsf{N}}\forall x.\, Q(x)] 与 stem:[\exists x.\, {\sim}_{\mathsf{N}} Q(x)] 等价。
+
+为了在 Kleene realizability 中刻画这类直接反驳，Nelson 在一阶算术上并行定义真值与假值两套 realizability 关系 stem:[e \Vdash^{ + } A] 和 stem:[e \Vdash^- A]（与下文 Kripke 世界上的 stem:[\Vdash^\pm] 呼应）。记 stem:[\langle e_1, e_2 \rangle] 为原始递归配对函数，stem:[\{e\}(n){\downarrow}] 表示第 stem:[e] 个部分递归函数在输入 stem:[n] 上停机：
+
+++++
+\begin{align}
+e \Vdash^+ (t_1 = t_2) &\iff t_1 = t_2 \nonumber \\
+e \Vdash^- (t_1 = t_2) &\iff t_1 \neq t_2 \nonumber \\[4pt]
+e \Vdash^+ A \land B &\iff e = \langle e_1, e_2 \rangle \text{ 且 } e_1 \Vdash^+ A,\, e_2 \Vdash^+ B \nonumber \\
+e \Vdash^- A \land B &\iff (e = \langle 0, e_1 \rangle,\, e_1 \Vdash^- A) \text{ 或 } (e = \langle 1, e_2 \rangle,\, e_2 \Vdash^- B) \nonumber \\[4pt]
+e \Vdash^+ A \lor B &\iff (e = \langle 0, e_1 \rangle,\, e_1 \Vdash^+ A) \text{ 或 } (e = \langle 1, e_2 \rangle,\, e_2 \Vdash^+ B) \nonumber \\
+e \Vdash^- A \lor B &\iff e = \langle e_1, e_2 \rangle \text{ 且 } e_1 \Vdash^- A,\, e_2 \Vdash^- B \nonumber \\[4pt]
+e \Vdash^+ A \to B &\iff \forall a.\, (a \Vdash^+ A \implies \{e\}(a){\downarrow} \text{ 且 } \{e\}(a) \Vdash^+ B) \nonumber \\
+e \Vdash^- A \to B &\iff e = \langle a, b \rangle \text{ 且 } a \Vdash^+ A,\, b \Vdash^- B \label{eq:nelson-real-imp} \\[4pt]
+e \Vdash^+ \forall x.\, Q(x) &\iff \forall n \in \mathbb{N}.\, (\{e\}(n){\downarrow} \text{ 且 } \{e\}(n) \Vdash^+ Q(\bar{n})) \nonumber \\
+e \Vdash^- \forall x.\, Q(x) &\iff e = \langle n, b \rangle \text{ 且 } b \Vdash^- Q(\bar{n}) \nonumber \\[4pt]
+e \Vdash^+ \exists x.\, Q(x) &\iff e = \langle n, a \rangle \text{ 且 } a \Vdash^+ Q(\bar{n}) \nonumber \\
+e \Vdash^- \exists x.\, Q(x) &\iff \forall n \in \mathbb{N}.\, (\{e\}(n){\downarrow} \text{ 且 } \{e\}(n) \Vdash^- Q(\bar{n})) \nonumber \\[4pt]
+e \Vdash^+ {\sim}_{\mathsf{N}} A &\iff e \Vdash^- A \nonumber \\
+e \Vdash^- {\sim}_{\mathsf{N}} A &\iff e \Vdash^+ A \label{eq:nelson-real-neg}
+\end{align}
+++++
+
+原子句 stem:[t_1 = t_2] 按约定可取任意固定编号（例如 stem:[e = 0]）。对照上述 stem:[\land, \lor] 条款连同 \eqref{eq:nelson-real-imp}–\eqref{eq:nelson-real-neg}，stem:[{\sim}_{\mathsf{N}}\forall x.\, Q(x)] 与 stem:[\exists x.\, {\sim}_{\mathsf{N}} Q(x)] 的 realizer 完全相同（反例对 stem:[\langle n, b \rangle]），stem:[{\sim}_{\mathsf{N}}(A \land B)] 与 stem:[{\sim}_{\mathsf{N}} A \lor {\sim}_{\mathsf{N}} B] 的 realizer 也完全相同，而直接反驳 stem:[A \to B] 只需提交前件证实与后件证伪的有序对 stem:[\langle a, b \rangle]；De Morgan 律和量词对偶因此无需排中律即可成立。由于算术中 stem:[t_1 = t_2] 和 stem:[t_1 \neq t_2] 互斥，归纳可知不存在程序对同时证实与证伪同一公式，这对应 **N3**；1984 年，Almukdad 和 Nelson 为了刻画允许正负证据共存的 inexact predicate，去掉原子互斥约束，得到 paraconsistent 的 **N4** cite:[almukdad1984constructible]。
+
+回到命题逻辑，N4 和 N3 共享不含 stem:[\prec] 的语言 stem:[A, B ::= p \mid A \land B \mid A \lor B \mid A \to B \mid {\sim}_{\mathsf{N}} A]。在 Hilbert 系统中，N4 由 positive intuitionistic logic（stem:[\mathrm{Int}^{ + }]）关于 stem:[\land, \lor, \to] 的八条公理、stem:[\textsc{MP}]，以及四条对应上述 stem:[\land, \lor] 条款连同 \eqref{eq:nelson-real-imp}–\eqref{eq:nelson-real-neg} 的 strong negation 公理构成 cite:[almukdad1984constructible,odintsov2008constructive]：
+
+++++
+\begin{align}
+{\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A &\leftrightarrow A &
+{\sim}_{\mathsf{N}}(A \land B) &\leftrightarrow ({\sim}_{\mathsf{N}} A \lor {\sim}_{\mathsf{N}} B) \label{eq:n4-ax1} \\
+{\sim}_{\mathsf{N}}(A \lor B) &\leftrightarrow ({\sim}_{\mathsf{N}} A \land {\sim}_{\mathsf{N}} B) &
+{\sim}_{\mathsf{N}}(A \to B) &\leftrightarrow (A \land {\sim}_{\mathsf{N}} B) \label{eq:n4-ax2}
+\end{align}
+++++
+
+在此基础上补充不同成分，即可得到两个常见扩张：
+
+* **stem:[\mathrm{N4}^\bot]**：加入常量 stem:[\bot] 及公理 stem:[\bot \to A] 和 stem:[{\sim}_{\mathsf{N}} \bot]，并令 stem:[\top \triangleq {\sim}_{\mathsf{N}} \bot]、stem:[\neg A \triangleq A \to \bot]。其中 stem:[{\sim}_{\mathsf{N}}] 仍是 paraconsistent 的，stem:[\neg] 则是满足 explosion 的直觉主义否定。
+* **N3**：在 N4 中加入 explosion 公理 stem:[(A \land {\sim}_{\mathsf{N}} A) \to B]。此时取固定原子 stem:[p] 即可定义 stem:[\top \triangleq p \to p] 与 stem:[\bot \triangleq {\sim}_{\mathsf{N}}(p \to p)]（不能取 stem:[p \land {\sim}_{\mathsf{N}} p] 作 stem:[\bot]，因为它在 gap 状态下不满足 stem:[{\sim}_{\mathsf{N}} \bot]），直觉主义否定则直接定义为 stem:[\neg A \triangleq A \to {\sim}_{\mathsf{N}} A]。
+
+不含 stem:[\bot] 的 N4 无法定义任何永假式，下文将用代数模型直接证明。在证明论上，N4 可由单结论矢列演算 **GN4** 刻画 cite:[kamide2015proof]：保留 stem:[\mathrm{Int}^{ + }] 的 G3ip 规则，并为 stem:[{\sim}_{\mathsf{N}}] 与各联结词的复合形式补充直接对应 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 的规则，例如：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c@{\qquad}c@{\qquad}c}
+\dfrac{\Gamma, A \vdash C}{\Gamma, {\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A \vdash C} &
+\dfrac{\Gamma \vdash A}{\Gamma \vdash {\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A} &
+\dfrac{\Gamma, A, {\sim}_{\mathsf{N}} B \vdash C}{\Gamma, {\sim}_{\mathsf{N}}(A \to B) \vdash C} &
+\dfrac{\Gamma \vdash A \quad \Gamma \vdash {\sim}_{\mathsf{N}} B}{\Gamma \vdash {\sim}_{\mathsf{N}}(A \to B)}
+\end{array}
+++++
+
+GN4 满足切消除和可判定性；补充原子碰撞初始矢列 stem:[\overline{\Gamma, p, {\sim}_{\mathsf{N}} p \vdash C}]（一般公式的情形可由结构归纳导出）即得 N3 的 cut-free 演算 GN3。两者都将证伪编码在公式内部的 stem:[{\sim}_{\mathsf{N}}] 中，推演判断仍保持单边形式 stem:[\Gamma \vdash C]。
+
+语义上，N3 cite:[thomason1969semantical,gurevich1977intuitionistic] 与 N4 cite:[odintsov2008constructive,kamide2012proof,kamide2015proof] 的 Kripke 模型均为四元组 stem:[\mathcal{M} = (W, \le, v^{ + }, v^-)]，其中 stem:[(W, \le)] 为预序集，正负赋值 stem:[v^{ + }, v^- : W \to \mathcal{P}(\mathrm{Prop})] 同时满足 persistence。N4 允许同一世界同时出现 **truth-value gap**（stem:[p \notin v^{ + }(w) \cup v^-(w)]）和 **truth-value glut**（stem:[p \in v^{ + }(w) \cap v^-(w)]）；N3 则额外要求一致性条件 stem:[v^{ + }(w) \cap v^-(w) = \emptyset] 以排除 glut。复合公式的 stem:[\Vdash^{ + }] 与 stem:[\Vdash^-] 定义如下：
+
+++++
+\begin{align}
+w \Vdash^+ p &\iff p \in v^+(w) \nonumber \\
+w \Vdash^- p &\iff p \in v^-(w) \nonumber \\[4pt]
+w \Vdash^+ A \land B &\iff w \Vdash^+ A \text{ 且 } w \Vdash^+ B \nonumber \\
+w \Vdash^- A \land B &\iff w \Vdash^- A \text{ 或 } w \Vdash^- B \nonumber \\[4pt]
+w \Vdash^+ A \lor B &\iff w \Vdash^+ A \text{ 或 } w \Vdash^+ B \nonumber \\
+w \Vdash^- A \lor B &\iff w \Vdash^- A \text{ 且 } w \Vdash^- B \nonumber \\[4pt]
+w \Vdash^+ A \to B &\iff \forall w' \ge w.\, (w' \Vdash^+ A \implies w' \Vdash^+ B) \nonumber \\
+w \Vdash^- A \to B &\iff w \Vdash^+ A \text{ 且 } w \Vdash^- B \label{eq:nelson-kripke-imp} \\[4pt]
+w \Vdash^+ {\sim}_{\mathsf{N}} A &\iff w \Vdash^- A \nonumber \\
+w \Vdash^- {\sim}_{\mathsf{N}} A &\iff w \Vdash^+ A \label{eq:nelson-kripke-neg}
+\end{align}
+++++
+
+对 stem:[\mathrm{N4}^\bot]，再补充 stem:[w \nVdash^{ + } \bot] 与 stem:[w \Vdash^- \bot]。在 N3 中，由 stem:[v^{ + }(w) \cap v^-(w) = \emptyset] 归纳可知任何公式都不会在同一点同时被证实与证伪，从而 stem:[w \Vdash^{ + } A \to {\sim}_{\mathsf{N}} A \iff \forall w' \ge w.\, w' \nVdash^{ + } A]，说明 stem:[A \to {\sim}_{\mathsf{N}} A] 确实定义出直觉主义否定。后承关系由证实关系定义：stem:[\Gamma \vDash A \iff \forall \mathcal{M}, w.\, (w \Vdash^{ + } \Gamma \implies w \Vdash^{ + } A)]。
+
+沿用 Gurevich 为 N3 建立的双重翻译思路 cite:[gurevich1977intuitionistic]，在 N4 中同样可以按 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 构造向 stem:[\mathrm{Int}^{ + }] 的忠实嵌入 cite:[odintsov2008constructive,kamide2012proof,kamide2015proof]。具体做法是把每个原子 stem:[p] 拆成一对新原子 stem:[p^{ + }, p^-]，令 stem:[t^{ + }(p) = p^{ + }]、stem:[t^-(p) = p^-]、stem:[t^{ + }({\sim}_{\mathsf{N}} A) = t^-(A)]、stem:[t^-({\sim}_{\mathsf{N}} A) = t^{ + }(A)]，其余联结词按上述 stem:[\land, \lor] 条款连同 \eqref{eq:nelson-kripke-imp}–\eqref{eq:nelson-kripke-neg}（及对应证实条款）展开。正向方面，\eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 在 stem:[t^{ + }] 下全部化为恒等式 stem:[X \leftrightarrow X]；反向方面，用代换 stem:[\sigma(p^{ + }) = p]、stem:[\sigma(p^-) = {\sim}_{\mathsf{N}} p] 对 stem:[A] 和 stem:[{\sim}_{\mathsf{N}} A] 同步做结构归纳（需要同步归纳，因为下文将看到弱 stem:[\leftrightarrow] 对 stem:[{\sim}_{\mathsf{N}}] 不满足替换律），可证 stem:[\vdash_{\mathrm{N4}} A \leftrightarrow \sigma(t^{ + }(A))] 与 stem:[\vdash_{\mathrm{N4}} {\sim}_{\mathsf{N}} A \leftrightarrow \sigma(t^-(A))]。
+
+由此可得三套平行的忠实嵌入：N4 忠实嵌入 stem:[\mathrm{Int}^{ + }]（stem:[\Gamma \vdash_{\mathrm{N4}} A \iff t^{ + }[\Gamma\] \vdash_{\mathrm{Int}^{ + }} t^{ + }(A)]），stem:[\mathrm{N4}^\bot] 忠实嵌入 Int cite:[odintsov2008constructive,kamide2012proof,kamide2015proof]；N3 则忠实嵌入以 stem:[\{p^{ + } \land p^- \to \bot \mid p \in \mathrm{Prop}\}] 为固定背景理论的 Int cite:[gurevich1977intuitionistic]。这里必须把 stem:[p^{ + } \land p^- \to \bot] 作为前提假设集，而不是允许任意一致代换的公理模式，否则将 stem:[p^{ + }, p^-] 同时代换为 stem:[\top] 会立刻导出 stem:[\bot]，使系统平凡化。
+
+=== 核心性质与强蕴含的引入
+
+对照 Int 和 BiInt，Nelson 逻辑的三条核心性质可以直接得出。
+
+[.para-head]#Disjunction property 与 constructible refutation。# 对一元否定 stem:[\star] 而言，命题逻辑中的 **constructible refutation** 性质指：如果 stem:[\vdash {\star}(A \land B)]，则 stem:[\vdash {\star} A] 或 stem:[\vdash {\star} B]。N4、stem:[\mathrm{N4}^\bot] 和 N3 都满足 disjunction property：N4 与 stem:[\mathrm{N4}^\bot] 通过上述空背景理论的忠实嵌入，分别直接继承 stem:[\mathrm{Int}^{ + }] 与 Int 的 disjunction property；N3 嵌入 Int 时的背景理论由 stem:[p^{ + } \land p^- \to \bot] 组成，这类公式都是 Harrop 公式（不含严格正出现的 stem:[\lor]），因此在 Int 中不破坏 disjunction property。结合 \eqref{eq:n4-ax1} 的第二式，只要 stem:[\vdash {\sim}_{\mathsf{N}}(A \land B)]，就有 stem:[\vdash {\sim}_{\mathsf{N}} A \lor {\sim}_{\mathsf{N}} B]，再由 disjunction property 推出 stem:[\vdash {\sim}_{\mathsf{N}} A] 或 stem:[\vdash {\sim}_{\mathsf{N}} B]，所以三个系统的 stem:[{\sim}_{\mathsf{N}}] 都满足 constructible refutation。
+
+相反，Int 的 stem:[\neg] 与 BiInt 的 stem:[{\sim}] 都不满足 constructible refutation：在 Int 中有 stem:[\vdash_{\mathrm{Int}} \neg(p \land \neg p)]，但 stem:[\nvdash_{\mathrm{Int}} \neg p] 且 stem:[\nvdash_{\mathrm{Int}} \neg\neg p]；在 BiInt 中有 stem:[\vdash_{\mathrm{BiInt}} {\sim}(p \land \neg p)]，但 stem:[\nvdash_{\mathrm{BiInt}} {\sim} p] 且 stem:[\nvdash_{\mathrm{BiInt}} {\sim}\neg p]（这同样反映了 BiInt 缺少 disjunction property）。即便在包含 explosion 的 N3 中，stem:[\vdash_{\mathrm{N3}} \neg(p \land {\sim}_{\mathsf{N}} p)] 成立，stem:[\vdash_{\mathrm{N3}} {\sim}_{\mathsf{N}}(p \land {\sim}_{\mathsf{N}} p)] 却不成立：用 stem:[\neg] 归谬合取无需指出具体哪一支为假，而用 stem:[{\sim}_{\mathsf{N}}] 反驳合取必须落实到其中一支。
+
+一阶情形下，在包含闭项或常量的语言中，constructible refutation 还要求：对闭公式 stem:[\forall x.\, Q(x)]，如果 stem:[\vdash {\star}\forall x.\, Q(x)]，则存在闭项 stem:[t] 使 stem:[\vdash {\star} Q(t)]（如果允许自由变元，则连一阶 N4 自身都不满足闭项提取）。这里还需区分一个常见混淆：constructible refutation 是一条元逻辑性质，并不能唯一确定 Nelson 的 strong negation。例如，下文将看到的 2Int 中的 co-negation stem:[{\sim}] 满足 constructible refutation 却违背双重否定消去；N3 和 N4 的 stem:[{\sim}_{\mathsf{N}}] 在 explosion 上不同；Wansing 的 connexive logic stem:[\mathrm{C}] 只将 \eqref{eq:n4-ax2} 的第二式（stem:[{\sim}_{\mathsf{N}}(A \to B) \leftrightarrow (A \land {\sim}_{\mathsf{N}} B)]）改为 stem:[{\sim}_{\mathsf{C}}(A \to B) \leftrightarrow (A \to {\sim}_{\mathsf{C}} B)] 后，也仍满足 constructible refutation cite:[kamide2015proof]。
+
+[.para-head]#Paraconsistency 与 paracompleteness。# N4（及 stem:[\mathrm{N4}^\bot]）对 stem:[{\sim}_{\mathsf{N}}] 同时是 paracomplete 且 paraconsistent 的，N3 保留 paracompleteness 而恢复 explosion，但两者都无需排中律便满足完备的 De Morgan 律与双重否定消去。具体而言，单世界 gap 模型（stem:[p \notin v^{ + }(w) \cup v^-(w)]）即可反驳 stem:[\vdash p \lor {\sim}_{\mathsf{N}} p]（也可由 disjunction property 直接排除）；在 N4 与 stem:[\mathrm{N4}^\bot] 中，单世界 glut 模型（stem:[p \in v^{ + }(w) \cap v^-(w),\, q \notin v^{ + }(w)]）表明 stem:[p \land {\sim}_{\mathsf{N}} p \nvdash q]（stem:[\mathrm{N4}^\bot] 仅对 stem:[\neg] 保留 explosion）。与此同时，\eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 直接给出 stem:[{\sim}_{\mathsf{N}}] 的全部四条 De Morgan 律与 stem:[{\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A \leftrightarrow A]；相比之下，Int 只成立 stem:[\neg(A \lor B) \leftrightarrow (\neg A \land \neg B)]，BiInt 对偶地只成立 stem:[{\sim}(A \land B) \leftrightarrow ({\sim} A \lor {\sim} B)]，而 stem:[({\sim} p \land {\sim} q) \to {\sim}(p \lor q)] 在倒 V 形框架 stem:[w_0 < w_2,\, w_1 < w_2]（stem:[w_0, w_1] 不可比，取 stem:[V(p) = \{w_0, w_2\},\, V(q) = \{w_1, w_2\}]）上失效。
+
+[.para-head]#弱等价的替换律失效。# 在 N4 和 N3 中，由弱蕴含定义的双条件 stem:[A \leftrightarrow B \triangleq (A \to B) \land (B \to A)] 只对齐证实侧，不能在 stem:[{\sim}_{\mathsf{N}}] 等任意上下文中自由互换。在 N4 中，stem:[\vdash_{\mathrm{N4}} (p \to p) \leftrightarrow (q \to q)] 成立，但 stem:[\nvdash_{\mathrm{N4}} {\sim}_{\mathsf{N}}(p \to p) \leftrightarrow {\sim}_{\mathsf{N}}(q \to q)]（单世界取 stem:[p \in v^{ + }(w) \cap v^-(w)]、stem:[q \notin v^{ + }(w)] 即可区分）。在 N3 中同样如此：stem:[\vdash_{\mathrm{N3}} \neg p \leftrightarrow \neg\neg\neg p]，但由 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 对任意 stem:[A] 有 stem:[\vdash_{\mathrm{N3}} {\sim}_{\mathsf{N}}\neg A \leftrightarrow A]，因此 stem:[{\sim}_{\mathsf{N}}\neg p \leftrightarrow {\sim}_{\mathsf{N}}\neg\neg\neg p] 等价于在 N3 中不成立的双重否定消去 stem:[p \leftrightarrow \neg\neg p]。
+
+弱等价替换律的失效直接引出了 **Nelson 强蕴含**（strong implication）与**强等价**（strong equivalence）：
+
+[stem]
+++++
+A \Rightarrow B \;\triangleq\; (A \to B) \land ({\sim}_{\mathsf{N}} B \to {\sim}_{\mathsf{N}} A), \qquad
+A \Leftrightarrow B \;\triangleq\; (A \Rightarrow B) \land (B \Rightarrow A)
+++++
+
+其中 stem:[A \Leftrightarrow B] 恰好等价于 stem:[(A \leftrightarrow B) \land ({\sim}_{\mathsf{N}} A \leftrightarrow {\sim}_{\mathsf{N}} B)]。由上述 Kripke 语义中合取、蕴含与 strong negation 的条款（\eqref{eq:nelson-kripke-imp}–\eqref{eq:nelson-kripke-neg} 及对应证实条款），可以算出 stem:[A \Rightarrow B] 的正负赋值条件：
+
+++++
+\begin{equation}\label{eq:nelson-strong-imp}
+\begin{aligned}
+w \Vdash^+ A \Rightarrow B &\iff \forall w' \ge w.\,\bigl((w' \Vdash^+ A \implies w' \Vdash^+ B) \\
+&\qquad\qquad\qquad \text{ 且 } (w' \Vdash^- B \implies w' \Vdash^- A)\bigr), \\
+w \Vdash^- A \Rightarrow B &\iff (w \Vdash^+ A \text{ 且 } w \Vdash^- B)
+\end{aligned}
+\end{equation}
+++++
+
+证伪条款与弱蕴含 \eqref{eq:nelson-kripke-imp} 完全相同，因为 stem:[w \Vdash^- (X \land Y) \iff w \Vdash^- X \text{ 或 } w \Vdash^- Y]，而两个合取支 stem:[A \to B] 与 stem:[{\sim}_{\mathsf{N}} B \to {\sim}_{\mathsf{N}} A] 的证伪条件都化为 stem:[w \Vdash^{ + } A \text{ 且 } w \Vdash^- B]。在证实侧，\eqref{eq:nelson-strong-imp} 要求从 stem:[w] 可达的一切未来世界 stem:[w' \ge w] 上同时保持真值蕴含与假值逆否；由此 stem:[w \Vdash^{ + } A \Leftrightarrow B] 迫使 stem:[A] 和 stem:[B] 在一切未来世界 stem:[w' \ge w] 上的 stem:[\Vdash^{ + }] 与 stem:[\Vdash^-] 完全重合。
+
+因为 N4 和 N3 的全部联结词都只依赖子公式在未来世界上的正负赋值，对公式结构归纳可得：强等价 stem:[A \Leftrightarrow B] 恢复了全语言的完整替换律与同余性质——即便在任意前提集 stem:[\Gamma] 下，stem:[\Gamma \vdash A \Leftrightarrow B] 也能推出 stem:[\Gamma \vdash C[A/p\] \Leftrightarrow C[B/p\]]；相比之下，弱等价 stem:[A \leftrightarrow B] 只对齐 stem:[\Vdash^{ + }]，无法穿过 stem:[{\sim}_{\mathsf{N}}]。至于 N4 的自然演绎及其项指派 cite:[wansing1993logic,kamide2005natural,kamide2010automating,kamide2012proof,kamide2015proof]，下文将统一放进 <<sec-computation,计算视角>> 讨论，这里先直接进入代数结构。
+
+=== Twist-Structure、Nelson Algebra 与残差格
+
+Nelson 逻辑的代数模型最初由 Rasiowa 以 N-lattice（即 **Nelson algebra**）公理化 cite:[rasiowa1958nlattices]，随后 Vakarelov cite:[vakarelov1977notes]、Sendlewski cite:[sendlewski1990nelson] 和 Odintsov cite:[odintsov2008constructive] 用 **twist-structure** 刻画了它与海廷代数的对应关系。
+
+设 stem:[H = (H, \land, \lor, \to, 1)] 为 implicative lattice（配备合取、析取、顶元 stem:[1] 与相对伪补运算 stem:[\to] 的格，可无底元 stem:[0]；对 stem:[\mathrm{N4}^\bot] 和 N3 取有界海廷代数）。在 stem:[H \times H] 上定义**全 twist-structure** stem:[\mathrm{Tw}(H)]，有序对 stem:[(a_1, a_2)] 分别记录证实分量和证伪分量（有底元时取 stem:[\bot = (0, 1)]、stem:[\top = (1, 0)]），指派真值集取 stem:[D^{ + } = \{1\} \times H]：
+
+++++
+\begin{align}
+(a_1, a_2) \land (b_1, b_2) &= (a_1 \land b_1,\; a_2 \lor b_2), \quad
+(a_1, a_2) \lor (b_1, b_2) = (a_1 \lor b_1,\; a_2 \land b_2) \label{eq:tw-lat} \\
+(a_1, a_2) \to (b_1, b_2) &= (a_1 \to b_1,\; a_1 \land b_2), \quad
+{\sim}_{\mathsf{N}}(a_1, a_2) = (a_2,\; a_1) \label{eq:tw-n4}
+\end{align}
+++++
+
+容易验证 N4 的全部公理在 stem:[\mathrm{Tw}(H)] 中都落入 stem:[D^{ + }]，且 stem:[\textsc{MP}] 保持 stem:[D^{ + }]。由此可以直接看出不含 stem:[\bot] 的 N4 为何无法定义永假式：单点集 stem:[\{(1, 1)\}] 对 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 全部封闭，把所有原子赋值为 stem:[(1, 1)] 时任何公式的值都属于 stem:[D^{ + }]。在 stem:[\mathrm{Tw}(H)] 上并存两条自然偏序：**真值序** stem:[(a_1, a_2) \le_t (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } b_2 \le a_2]（\eqref{eq:tw-lat} 中的 stem:[\land, \lor] 正是其交与并，有界时底为 stem:[(0, 1)]、顶为 stem:[(1, 0)]），以及**信息序** stem:[(a_1, a_2) \le_k (b_1, b_2) \iff a_1 \le b_1 \text{ 且 } a_2 \le b_2]（反映正负证据同步累积，有界时底为 stem:[(0, 0)]、顶为 stem:[(1, 1)]）。
+
+一般地，取 stem:[H] 中包含 stem:[\{a \lor (a \to c) \mid a, c \in H\}] 的滤子 stem:[F]（对海廷代数，记 stem:[\neg_H x \triangleq x \to 0]，这恰好等价于包含全体稠密元 stem:[D(H) \triangleq \{x \in H \mid \neg_H x = 0\}]）与任意理想 stem:[I]，定义子结构：
+
+++++
+\begin{equation}\label{eq:tw-fi}
+\mathrm{Tw}(H, F, I) \;\triangleq\; \bigl\{ (a, b) \in H \times H \;\big|\; a \lor b \in F \text{ 且 } a \land b \in I \bigr\}
+\end{equation}
+++++
+
+\eqref{eq:tw-fi} 对 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 的封闭性验证详见 <<app-algebra-details,附录 D>>。Sendlewski cite:[sendlewski1990nelson] 证明每个 Nelson algebra 都同构于某个取 stem:[I = \{0\}] 的 stem:[\mathrm{Tw}(H, F, \{0\})]（即要求 stem:[a \land b = 0] 以排除 glut）；Odintsov cite:[odintsov2008constructive] 将其推广到 **N4-lattice**（N4 的代数模型，即去掉无 glut 条件与底元要求的推广 Nelson algebra），证明每个 N4-lattice 都同构于某个 stem:[\mathrm{Tw}(H, F, I)]。记全体海廷代数类为 stem:[\mathsf{HA}]，N4-lattice 的两个子类 stem:[\{\mathrm{Tw}(H) \mid H \in \mathsf{HA}\}] 与 stem:[\{\mathrm{Tw}(H, H, \{0\}) \mid H \in \mathsf{HA}\}] 分别足以令 stem:[\mathrm{N4}^\bot] 和 N3 强完备 cite:[odintsov2008constructive]。取最简单的二元布尔代数 stem:[H = \mathbf{2} = \{0, 1\}]（此时 stem:[D(\mathbf{2}) = \{1\}]），不同参数立刻显出 N4 与 N3 的名称由来：
+
+* stem:[F = \mathbf{2}, I = \mathbf{2}]：得四元代数 stem:[\mathrm{Tw}(\mathbf{2}) = \{(1, 0), (0, 1), (0, 0), (1, 1)\}]，其格运算与双序结构对应 Belnap 的四值 bilattice stem:[\mathcal{FOUR}] cite:[belnap1977useful]（Nelson 蕴含是其上的附加运算），对应允许 gap 与 glut 的 N4；
+* stem:[F = \mathbf{2}, I = \{0\}]：得三元链 stem:[\mathrm{Tw}_3(\mathbf{2}) = \{(0, 1), (0, 0), (1, 0)\}]（Kleene 三值链加上 Nelson 蕴含），对应允许 gap 但排除 glut 的 N3；
+* stem:[F = \{1\}, I = \{0\}]：得二元代数 stem:[\{(0, 1), (1, 0)\}]，退化为经典布尔代数。
+
+不过，仅凭 stem:[\mathrm{Tw}(\mathbf{2})] 不足以令 stem:[\mathrm{N4}^\bot] 完备，因为 stem:[p \lor \neg p] 在其中的第一分量总是 stem:[1]；要刻画直觉主义蕴含需要更一般的海廷基代数。同时完备性也无需遍历全体海廷代数：结合前文向 Int 的忠实嵌入与 Int 的有限模型性，对于公式有效性和有限前提后承，有限海廷基代数已经足够；在可数命题语言下，任意前提集的强完备性也只需遍历至多可数的海廷代数。
+
+最后，在 twist-structure 上写出强蕴含的代数运算，即可看到 Nelson 逻辑与子结构逻辑之间的联系 cite:[spinks2008constructive1,spinks2008constructive2]。在 stem:[\mathrm{Tw}(H)] 中记 stem:[x = (a_1, a_2)]、stem:[y = (b_1, b_2)]，由 \eqref{eq:tw-lat}–\eqref{eq:tw-n4} 算出强蕴含 stem:[\Rightarrow] 与其伴随的**乘法合取**（融合，fusion）stem:[*]：
+
+++++
+\begin{equation}\label{eq:tw-strong-imp}
+\begin{aligned}
+(a_1, a_2) \Rightarrow (b_1, b_2) &= \bigl((a_1 \to b_1) \land (b_2 \to a_2),\; a_1 \land b_2\bigr), \\
+x * y \;\triangleq\; {\sim}_{\mathsf{N}}(x \Rightarrow {\sim}_{\mathsf{N}} y) &= \bigl(a_1 \land b_1,\; (a_1 \to b_2) \land (b_1 \to a_2)\bigr)
+\end{aligned}
+\end{equation}
+++++
+
+与只约束第一分量的弱蕴含不同，stem:[\Rightarrow] 直接内化了真值序 stem:[\le_t]：stem:[x \Rightarrow y \in D^{ + } \iff a_1 \le b_1 \text{ 且 } b_2 \le a_2 \iff x \le_t y]。而且 stem:[*] 和 stem:[\Rightarrow] 在任意 stem:[\mathrm{Tw}(H)]（及其子代数）上精确满足**残差伴随**（residuation adjunction）：
+
+++++
+\begin{equation}\label{eq:tw-resid}
+x * y \le_t z \iff x \le_t y \Rightarrow z
+\end{equation}
+++++
+
+在残差结构上，N3 与 N4 出现明显分化（完整验证见 <<app-algebra-details,附录 D>>）：
+
+* **N3（Nelson algebra，满足 stem:[a_1 \land a_2 = 0]）**：顶元 stem:[(1, 0)] 恰好是 stem:[*] 的幺元，从而整性（integrality，stem:[x * y \le_t x]）成立且 stem:[{\sim}_{\mathsf{N}} x = x \Rightarrow (0, 1)]；同时弱蕴含可由简单的二次强蕴含公式恢复：stem:[x \to y = x \Rightarrow (x \Rightarrow y) = (x * x) \Rightarrow y]。Spinks 和 Veroff 由此证明，Nelson algebra 与交换、整、有界、对合残差格（commutative integral bounded involutive residuated lattice）的某个子簇项等价 cite:[spinks2008constructive1,spinks2008constructive2]。
+* **N4（paraconsistent，允许 glut stem:[a_1 \land a_2 \neq 0]）**：stem:[(1, 0)] 不再是 stem:[*] 的幺元——在全 twist-structure stem:[\mathrm{Tw}(H)] 中，stem:[*] 的幺元变为 stem:[(1, 1) <_t (1, 0)]，整性随之失效；上述简单公式 stem:[x \Rightarrow (x \Rightarrow y)] 也在 glut 元素上失效（例如在 stem:[\mathrm{Tw}(\mathbf{2})] 中取 stem:[x = (1, 0),\, y = (1, 1)]）。不过，弱蕴含在任意 N4-lattice stem:[\mathrm{Tw}(H, F, I)] 上仍然可以由 stem:[\{\land, \Rightarrow\}] 项定义 cite:[spinks2018paraconsistent,jarvinen2024nelson]：令 stem:[u \triangleq x \land (y \Rightarrow y)]，则对所有 stem:[x, y \in \mathrm{Tw}(H, F, I)] 都有 stem:[u \Rightarrow (u \Rightarrow y) = x \to y]（Spinks 和 Veroff 证明了 N4-lattice 与一类带对合、一般不含幺元的残差格序半群项等价，Järvinen、Radeleczki 和 Rivieccio 在 2024 年综述中整理了这一显式定义项；完整直接验证见 <<app-algebra-details,附录 D>>）。

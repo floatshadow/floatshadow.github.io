@@ -1,0 +1,206 @@
+[[sec-computation]]
+== 计算视角：从控制算子到双类 stem:[\lambda]-演算
+
+前文在语义与证明论上看到的分叉，在 Curry–Howard 对应下分化为两类性质不同的计算模型。同样一条公式 stem:[A \prec B]，在序对偶的 BiInt 中由 co-exponential 伴随刻画；这一伴随结构与函数指数同时存在时会使范畴退化为预序，无法在非平凡纯函数范畴中实现，因此通常借助 continuation、coroutine 或异常跳转等控制流机制来解释（或通过极化加以约束）；相反，在基于 constructible falsity 的 Nelson 逻辑 N4 与 2Int 中，反驳本身是一等的数据值，仅靠积类型、和类型与纯函数抽象就能给出完整的项指派与归约语义。
+
+=== 序对偶与减法路线（BiInt / Subtractive Logic）：控制流、Coroutine 与极化
+
+在直觉主义逻辑中，蕴含 stem:[A \to B] 对应纯函数类型：在笛卡尔闭范畴里，伴随式 \eqref{eq:bi-ha-imp} 给出函数应用（counit）stem:[\mathsf{eval} : (B \to C) \times B \to C] 以及 currying 同构 stem:[\mathrm{Hom}(A \times B, C) \cong \mathrm{Hom}(A, B \to C)]。对偶地，在同时带余积的双笛卡尔闭范畴（通常称作 bi-CCC，它只包含函数指数而不含 co-exponential，例如 stem:[\mathbf{Set}]）之上再加入 co-exponential 伴随 stem:[\cdot \prec B \dashv B + \cdot]（对应 \eqref{eq:bi-ha-coimp}），就得到 Crolard 术语中的 **bi-[CCC]** cite:[crolard2001subtractive]，并由此获得一对对偶组合子——**cocurry** 同构与单位态射 **co-evaluation**（stem:[\mathsf{coeval}]）：
+
+[stem]
+++++
+\mathrm{Hom}(A \prec B, C) \;\cong\; \mathrm{Hom}(A, B + C), \qquad
+\mathsf{coeval} : A \longrightarrow B + (A \prec B)
+++++
+
+其中 stem:[\mathsf{coeval}] 正是 BiInt 公理 stem:[A \to B \lor (A \prec B)] 的程序版本。然而，Crolard（Theorem 1.3.3）cite:[crolard2001subtractive] 证明，在任意 bi-[CCC]（即同时具有指数与 co-exponential 的双笛卡尔闭范畴）中，任意两对象之间至多存在一条态射，整个范畴必然退化为预序（preorder）。以纯函数范畴 stem:[\mathbf{Set}] 为例，它虽是普通的 bi-CCC，但不是预序，因而不可能拥有全部 co-exponential；直接验证也能看出这一点：在 cocurry 同构中取 stem:[C = \emptyset]，只要 stem:[B \neq \emptyset]，stem:[\mathrm{Hom}_{\mathbf{Set}}(A, B)] 就非空，从而 stem:[\mathrm{Hom}_{\mathbf{Set}}(A \prec B, \emptyset)] 也必须非空，迫使 stem:[A \prec B = \emptyset]；如此一来 stem:[\mathrm{Hom}_{\mathbf{Set}}(\emptyset, C)] 总是单点集，只要 stem:[A \neq \emptyset] 且 stem:[|B| + |C| \ge 2]，就无法与 stem:[\mathrm{Hom}_{\mathbf{Set}}(A, B + C)] 同构。
+
+要让 stem:[\mathsf{coeval}] 可执行，一条经典路线是突破纯函数模型，引入**控制流效应**（范畴语义由 Selinger 的 control / co-control category 刻画 cite:[selinger2001control]）。把余积 stem:[B + C] 读作“要么抛出类型为 stem:[B] 的异常（stem:[\mathrm{inl}\, b]），要么正常返回类型为 stem:[C] 的结果（stem:[\mathrm{inr}\, c]）”：cocurry 表明，一个消费 stem:[A \prec B] 并返回 stem:[C] 的处理器，等价于一个接收 stem:[A]、可能正常返回 stem:[C] 也可能抛出 stem:[B] 异常的函数。相应地，stem:[\mathsf{coeval}(a)] 将值 stem:[a : A] 与指向左分支的局部逃逸 continuation stem:[\beta : B] 打包成 stem:[A \prec B] 并沿右分支先行返回；由于 stem:[\mathsf{coeval}(a)] 在下游恢复该 coroutine 之前就已经返回，所捕获的 continuation 必须是**可重入的（re-entrant）**，以便后续恢复时再次跳回该返回点。
+
+[.para-head]#Crolard 的 safe stem:[\lambda\mu]-演算与 coroutine。# 在限制版 stem:[\lambda\mu]-演算中，stem:[A \prec B] 对应第一类 **coroutine**，由 stem:[\mathsf{make}(t, \beta)] 打包一个 stem:[A] 值与接收 stem:[B] 的局部 continuation，并由 stem:[\mathsf{resume}] 在受控上下文下恢复执行 cite:[crolard2004formulae]。具体来说，Parigot 的 stem:[\lambda\mu]-演算 cite:[parigot1992lambdamu] 为经典自然演绎引入多结论类型判断 stem:[\Gamma \vdash t : A \mid \Delta]，其中 stem:[\Gamma] 绑定普通值变量（stem:[x : A]），stem:[\Delta] 绑定 continuation 变量（stem:[\alpha : B]，又称 co-name）；Crolard cite:[crolard1999confluent] 指出，stem:[\mu\alpha.\, c] 与命名项 stem:[[\alpha\]t] 对应静态作用域的 `catch` / `throw` 机制（与动态异常不同）。为了避免像无限制 stem:[\lambda\mu]-演算那样退化为经典逻辑，可以对 stem:[\to] 与 stem:[\prec] 施加镜像的上下文清空约束：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma \vdash t : A \mid \alpha : A, \Delta}{\Gamma \vdash [\alpha]t : \bot \mid \alpha : A, \Delta}\;(\textsc{Throw}) &
+\dfrac{\Gamma \vdash c : \bot \mid \alpha : A, \Delta}{\Gamma \vdash \mu\alpha.\, c : A \mid \Delta}\;(\textsc{Catch}) \\[18pt]
+\dfrac{\Gamma, x : A \vdash t : B \mid \emptyset}{\Gamma \vdash \lambda x.\, t : A \to B \mid \Delta}\;({\to}\textsc{-I}) &
+\dfrac{\Gamma \vdash t : A \to B \mid \Delta \quad \Gamma \vdash u : A \mid \Delta}{\Gamma \vdash t\, u : B \mid \Delta}\;({\to}\textsc{-E}) \\[18pt]
+\dfrac{\Gamma \vdash t : A \mid \beta : B, \Delta}{\Gamma \vdash \mathsf{make}(t, \beta) : A \prec B \mid \beta : B, \Delta}\;({\prec}\textsc{-I}) &
+\dfrac{\Gamma \vdash t : A \prec B \mid \Delta \quad x : A \vdash u : B \mid \Delta}{\Gamma \vdash \mathsf{resume}\; t\;\mathsf{with}\; x \mapsto u : C \mid \Delta}\;({\prec}\textsc{-E})
+\end{array}
+++++
+
+这两条上下文清空条件直接对应 <<app-biint-proof-theory,附录 B>> 中 BiInt 平面矢列演算的规则限制：stem:[({\to}\textsc{-I})] 要求函数体不依赖外部 continuation 环境 stem:[\Delta]，防止自由使用 `call/cc` 退化为经典逻辑；对偶地，stem:[({\prec}\textsc{-E})] 要求被恢复的 coroutine 体 stem:[u] 不依赖调用者的局部值环境 stem:[\Gamma]，避免从 stem:[p \land {\sim} p] 导出 stem:[\bot]。
+
+不过，仅凭朴素的空上下文约束无法在归约下保持 subject reduction。一旦把含自由 continuation 变量 stem:[\alpha] 的项（例如 stem:[\mathsf{make}(z, \alpha)]）代入某个 stem:[\lambda y] 内部，哪怕是普通的 stem:[\beta]-归约或下方的 coroutine 归约都会破坏 stem:[\Delta = \emptyset] 条件。这正是 <<app-biint-proof-theory,附录 B>> 中标准平面矢列切消除失败在 Curry–Howard 下的直接镜像。此外，朴素的 stem:[\mathsf{make}(t, \beta)] 在结构性 stem:[\mu]-归约下也不封闭。
+
+为此，Crolard cite:[crolard2004formulae] 在完整的 **safe stem:[\lambda\mu]-演算**中分别处理了这两处障碍。一方面，他引入 continuation context，把外层控制上下文显式纳入语法项，使结构性 stem:[\mu]-归约能作用到 stem:[\mathsf{make}] 上并保持归约封闭；另一方面，他将空上下文条件细化为值变量与 continuation 变量之间的显式依赖追踪（限制函数形参不得进入任意自由 continuation 变量的依赖集合，对 coroutine 也施加对偶限制），从而在安全片段中恢复 subject reduction，得到彼此隔离局部环境的 **safe coroutine**。强规范化与 Church–Rosser 性质则先对无限制演算证明，安全片段因在归约下封闭而直接继承这两项性质。对应的 stem:[\beta]-归约以及上述规则内良类型的 stem:[\mathsf{coeval}] 项如下：
+
+++++
+\begin{align}
+&\mathsf{resume}\;\bigl(\mathsf{make}(v, \beta)\bigr)\;\mathsf{with}\; x \mapsto u \nonumber \\
+&\qquad \longrightarrow\; \mu\gamma.\, [\beta]\bigl(u[v/x]\bigr) \qquad (\gamma \text{ fresh}) \label{eq:bi-coro-beta} \\[6pt]
+&\mathsf{coeval} \;\triangleq\; \lambda x.\, \mu\gamma.\, [\gamma]\,\mathrm{inl}\Bigl(\mu\beta.\, [\gamma]\,\mathrm{inr}\bigl(\mathsf{make}(x, \beta)\bigr)\Bigr) \nonumber \\
+&\qquad :\; A \to B \lor (A \prec B) \label{eq:bi-coeval-term}
+\end{align}
+++++
+
+在按值求值（call-by-value）下追踪 \eqref{eq:bi-coeval-term}，可以直接看出 stem:[\mathsf{coeval}] 的控制流行为：调用 stem:[\mathsf{coeval}(v)] 时，外层 stem:[\mu\gamma] 捕获整个返回点 stem:[\gamma : B \lor (A \prec B)]（因此 stem:[\lambda x] 内部没有自由的外部 continuation，满足 stem:[({\to}\textsc{-I})]）；接着求值 stem:[\mathrm{inl}(\cdots)] 的参数时，内层 stem:[\mu\beta] 将左分支包裹后的返回 continuation（即 stem:[\gamma \circ \mathrm{inl}]）绑定为 stem:[\beta : B]，随即把 stem:[\mathrm{inr}(\mathsf{make}(v, \beta))] 送往 stem:[\gamma]。此后如果下游对该 coroutine 执行 stem:[\mathsf{resume}]，\eqref{eq:bi-coro-beta} 算出 stem:[b = u[v/x\] : B] 并经由 stem:[[\beta\]] 抛出，控制流直接跳回 stem:[\gamma]，把 stem:[\mathrm{inl}(b)] 作为 stem:[\mathsf{coeval}(v)] 的结果返回。
+
+[.para-head]#Curien–Herbelin 对偶框架与对称矢列演算 stem:[\bar{\lambda}\mu\tilde{\mu}]。# 在 Curien 与 Herbelin 的对称矢列演算 stem:[\bar{\lambda}\mu\tilde{\mu}] cite:[curien2000duality] 以及 Downen 与 Ariola 的教程 cite:[downen2018tutorial] 中，stem:[A \to B] 与 stem:[A \prec B] 分别表现为“值侧闭包配调用栈”与“值加异常处理器配余抽象”的严格镜像。这类演算同时维护三类判断：产生 stem:[A] 值的**项（producer）** stem:[\Gamma \vdash v : A \mid \Delta]、消费 stem:[A] 值的**余项（consumer / continuation）** stem:[\Gamma \mid e : A \vdash \Delta]，以及把两者对接执行的**命令** stem:[\langle v \parallel e \rangle : (\Gamma \vdash \Delta)]。两类控制绑定器构成了交互核心：stem:[\mu\alpha.\, c] 绑定一个 continuation 变量 stem:[\alpha : A] 来构造生产者项（捕获当前消费上下文并在命令 stem:[c] 中使用 stem:[\alpha]），而 stem:[\tilde{\mu}x.\, c] 对偶地绑定一个值变量 stem:[x : A] 来构造消费者余项（接收传入的值并转入 stem:[c]）。当两者在 Cut 命令 stem:[\langle \mu\alpha.\, c_1 \parallel \tilde{\mu}x.\, c_2 \rangle] 中相遇时，形成非合流的临界对：优先归约 stem:[\mu]（得到 stem:[c_1[\tilde{\mu}x.\, c_2 / \alpha\]]）还是优先归约 stem:[\tilde{\mu}]（得到 stem:[c_2[\mu\alpha.\, c_1 / x\]]），恰好对应按值求值（CBV）与按名求值（CBN）的对偶区分 cite:[curien2000duality,wadler2003call]。
+
+在此之上，蕴含与 co-implication（在经典文献中常记作减法 stem:[A - B]）构成四条完全对称的类型规则：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma, x : A \vdash v : B \mid \Delta}{\Gamma \vdash \lambda x.\, v : A \to B \mid \Delta}\;({\to}\textsc{-R}) &
+\dfrac{\Gamma \vdash v : A \mid \Delta \quad \Gamma \mid e : B \vdash \Delta}{\Gamma \mid v \cdot e : A \to B \vdash \Delta}\;({\to}\textsc{-L}) \\[18pt]
+\dfrac{\Gamma \vdash v : A \mid \Delta \quad \Gamma \mid e : B \vdash \Delta}{\Gamma \vdash v - e : A \prec B \mid \Delta}\;({\prec}\textsc{-R}) &
+\dfrac{\Gamma \mid e : A \vdash \alpha : B, \Delta}{\Gamma \mid \tilde{\lambda}\alpha.\, e : A \prec B \vdash \Delta}\;({\prec}\textsc{-L})
+\end{array}
+++++
+
+两者的核心归约同样互为镜像；在具体求值策略下，这两条归约还带有值（value）或余值（co-value）附加条件 cite:[downen2018tutorial]——在 CBV 下要求项 stem:[v] 为值，而在 CBN 下对偶地要求调用栈帧 stem:[v \cdot e] 中的返回 continuation stem:[e] 以及逃逸余项 stem:[e_B] 为余值，以防止替换过程任意复制或丢弃带控制流效应的计算：
+
+[stem]
+++++
+\langle \lambda x.\, v' \parallel v \cdot e \rangle \;\longrightarrow\; \langle v'[v/x] \parallel e \rangle, \qquad
+\langle v - e_B \parallel \tilde{\lambda}\alpha.\, e_A \rangle \;\longrightarrow\; \langle v \parallel e_A[e_B/\alpha] \rangle
+++++
+
+这两条归约清楚地刻画了两种类型的程序对偶：函数闭包 stem:[\lambda x.\, v' : A \to B] 位于值侧，调用栈帧 stem:[v \cdot e] 把参数 stem:[v : A] 和返回 continuation stem:[e : B] 传给函数；反过来，stem:[v - e_B : A \prec B] 在值侧直接打包数据 stem:[v : A] 与接收 stem:[B] 的异常/逃逸处理器 stem:[e_B]，而它的消费者 stem:[\tilde{\lambda}\alpha.\, e_A] 是 continuation 侧的余抽象（co-abstraction），把 stem:[e_B] 绑定到局部逃逸标签 stem:[\alpha] 后在 stem:[v] 上运行 stem:[e_A]——只要 stem:[e_A] 触发 stem:[\alpha]，执行便中止并转交给 stem:[e_B]。在无约束的经典 stem:[\bar{\lambda}\mu\tilde{\mu}] 中，stem:[({\to}\textsc{-R})] 的 stem:[\Delta] 与 stem:[({\prec}\textsc{-L})] 的 stem:[\Gamma] 都不受限；如果把它们分别收紧为 stem:[\Delta = \emptyset] 与 stem:[\Gamma = \emptyset]，在静态类型规则上就对应 <<app-biint-proof-theory,附录 B>> 中 BiInt 的平面矢列演算，不过同样会在上述 stem:[\beta]-归约下遇到切消除与 subject reduction 障碍。
+
+[.para-head]#Biasi 与 Aschieri 的极化双直觉主义系统项指派。# 在语用逻辑（logic for pragmatics）的极化框架下 cite:[biasi2008term]，Biasi 与 Aschieri 为一个**极化双直觉主义系统**（polarized bi-intuitionistic system，记作 stem:[\mathrm{ILP}_{\mathrm{AC}}]）构造了项指派，而非直接面向 Rauszer 的 BiInt。该系统将正侧的直觉主义逻辑（断言／证明）与其对偶的余直觉主义逻辑（猜测／减法方向）通过一对对偶否定相衔接，借此约束正负两侧的交互；作者随后构造了一个到带配对与投影的简单类型 stem:[\lambda]-演算的保归约翻译，由此证明系统的强规范化（strong normalization）。
+
+=== 可构造证伪路线（Nelson N4 与 2Int）：纯函数式的证明–反驳项
+
+与序对偶路线下的 BiInt 通常需要借助控制算子来实现 stem:[\mathsf{coeval}]（极化系统则按极性限制公式的构成，写不出这条公理）不同，constructible falsity 路线放弃了单一偏序上的伴随对偶性，在逻辑层面就不包含定理 stem:[A \to \bigl(B \lor (A \prec B)\bigr)] 与排中律 stem:[p \lor {\sim} p]（见 <<sec-2int,2Int>> 与 <<sec-synthesis,谱系总结>>）。正因这一逻辑根源，N4 与 2Int 不需要任何控制算子，每条否定或反驳复合规则都直接分解为普通的数据结构与函数类型。
+
+==== Wansing 与 Kamide 的 N4 项指派
+
+在 Nelson 逻辑 N4 的自然演绎中，strong negation stem:[{\sim}_{\mathsf{N}}] 沿联结词向内推进，只需在简单类型 stem:[\lambda]-演算上为受否定的复合公式补全对偶的数据构造子与消去子。
+
+Wansing cite:[wansing1993logic] 较早系统地从信息结构出发为带 strong negation 的逻辑建立项指派；随后 Kamide 与 Wansing 发展了 Prawitz 风格的 N4 自然演绎及其类型化 stem:[\lambda]-演算 cite:[kamide2005natural,kamide2010automating,kamide2012proof,kamide2015proof]。下面以单边类型判断 stem:[\Gamma \vdash t : A] 为基础，采用统一记号列出 N4 的 strong negation 复合规则及其项指派（stem:[\mathrm{Int}^{ + }] 的 stem:[\land, \lor, \to] 规则保持标准简单类型 stem:[\lambda]-演算不变），直接对应公理 \eqref{eq:n4-ax1}–\eqref{eq:n4-ax2} 与 realizability 条款 \eqref{eq:nelson-real-imp}–\eqref{eq:nelson-real-neg}：
+
+[stem]
+++++
+\begin{array}{c}
+\dfrac{\Gamma \vdash t : A}{\Gamma \vdash \mathrm{dn}(t) : {\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A}\;({{\sim}{\sim}}\textsc{-I}) \qquad
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A}{\Gamma \vdash \mathrm{dn}^{-1}(t) : A}\;({{\sim}{\sim}}\textsc{-E}) \\[18pt]
+\dfrac{\Gamma \vdash t : A \quad \Gamma \vdash u : {\sim}_{\mathsf{N}} B}{\Gamma \vdash \langle t, u \rangle_\to : {\sim}_{\mathsf{N}}(A \to B)}\;({{\sim}\to}\textsc{-I}) \\[18pt]
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}(A \to B)}{\Gamma \vdash \pi_1^\to(t) : A}\;({{\sim}\to}\textsc{-E}_1) \qquad
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}(A \to B)}{\Gamma \vdash \pi_2^\to(t) : {\sim}_{\mathsf{N}} B}\;({{\sim}\to}\textsc{-E}_2) \\[18pt]
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}} A \quad \Gamma \vdash u : {\sim}_{\mathsf{N}} B}{\Gamma \vdash \langle t, u \rangle_\lor : {\sim}_{\mathsf{N}}(A \lor B)}\;({{\sim}\lor}\textsc{-I}) \\[18pt]
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}(A \lor B)}{\Gamma \vdash \pi_1^\lor(t) : {\sim}_{\mathsf{N}} A}\;({{\sim}\lor}\textsc{-E}_1) \qquad
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}(A \lor B)}{\Gamma \vdash \pi_2^\lor(t) : {\sim}_{\mathsf{N}} B}\;({{\sim}\lor}\textsc{-E}_2) \\[18pt]
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}} A}{\Gamma \vdash \mathrm{inl}_\land(t) : {\sim}_{\mathsf{N}}(A \land B)}\;({{\sim}\land}\textsc{-I}_1) \qquad
+\dfrac{\Gamma \vdash u : {\sim}_{\mathsf{N}} B}{\Gamma \vdash \mathrm{inr}_\land(u) : {\sim}_{\mathsf{N}}(A \land B)}\;({{\sim}\land}\textsc{-I}_2) \\[18pt]
+\dfrac{\Gamma \vdash t : {\sim}_{\mathsf{N}}(A \land B) \quad \Gamma, x : {\sim}_{\mathsf{N}} A \vdash u_1 : C \quad \Gamma, y : {\sim}_{\mathsf{N}} B \vdash u_2 : C}{\Gamma \vdash \mathrm{case}_\land(t;\, x.\, u_1;\, y.\, u_2) : C}\;({{\sim}\land}\textsc{-E})
+\end{array}
+++++
+
+相应的核心 stem:[\beta]-归约完全是代数数据类型上的投影与分支消去：
+
+[stem]
+++++
+\begin{aligned}
+\mathrm{dn}^{-1}\bigl(\mathrm{dn}(t)\bigr) &\;\longrightarrow\; t \\
+\pi_1^\to\bigl(\langle t, u \rangle_\to\bigr) &\;\longrightarrow\; t, &
+\pi_2^\to\bigl(\langle t, u \rangle_\to\bigr) &\;\longrightarrow\; u \\
+\pi_1^\lor\bigl(\langle t, u \rangle_\lor\bigr) &\;\longrightarrow\; t, &
+\pi_2^\lor\bigl(\langle t, u \rangle_\lor\bigr) &\;\longrightarrow\; u \\
+\mathrm{case}_\land\bigl(\mathrm{inl}_\land(t);\, x.\, u_1;\, y.\, u_2\bigr) &\;\longrightarrow\; u_1[t/x], &
+\mathrm{case}_\land\bigl(\mathrm{inr}_\land(u);\, x.\, u_1;\, y.\, u_2\bigr) &\;\longrightarrow\; u_2[u/y]
+\end{aligned}
+++++
+
+从计算结构来看，stem:[{\sim}_{\mathsf{N}}(A \to B)] 与 stem:[{\sim}_{\mathsf{N}}(A \lor B)] 都是普通有序对（前者是“前件证明 + 后件反驳”的构造性反例对，后者是两支的反驳对），而 stem:[{\sim}_{\mathsf{N}}(A \land B)] 则是带标记的和类型。在记号上，Kamide cite:[kamide2010automating] 原文直接复用普通的配对、投影与注入记号，而上文采用带下标的构造子（如 stem:[\langle \cdot, \cdot \rangle_\to]、stem:[\mathrm{inl}_\land] 等），是为在不同演算之间清晰区分各条规则而选用的统一记号。由于 stem:[({{\sim}\land}\textsc{-E})] 与直觉主义析取消去 stem:[({\lor}\textsc{-E})] 一样引入了一般结果类型 stem:[C] 的分支消去，归约系统除了标准 stem:[\beta]-归约外还需要处理两者对应的置换转换（permutative conversion）。Kamide cite:[kamide2010automating] 改写了 Joachimski 与 Matthes 处理置换转换的归纳证明技术，证明了该 N4 类型化 stem:[\lambda]-演算的**强规范化**（解决了 Wansing 此前提出的公开问题；综述见 cite:[kamide2012proof,kamide2015proof]）。
+
+在这一编码下，前文定义的两个派生联结词也可以直接展开。一方面，Nelson 强蕴含 stem:[A \Rightarrow B \triangleq (A \to B) \land ({\sim}_{\mathsf{N}} B \to {\sim}_{\mathsf{N}} A)]（语义见 \eqref{eq:nelson-strong-imp}）在项上对应一对纯函数，同时把 stem:[A] 的证明映为 stem:[B] 的证明、把 stem:[B] 的反驳映为 stem:[A] 的反驳；另一方面，stem:[\mathrm{N4}^\bot] 中定义的 co-implication stem:[A \prec B \triangleq {\sim}_{\mathsf{N}}({\sim}_{\mathsf{N}} B \to {\sim}_{\mathsf{N}} A)] 展开后只是 stem:[{\sim}_{\mathsf{N}} B] 与 stem:[{\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}} A]（经 stem:[\mathrm{dn}/\mathrm{dn}^{-1}] 与 stem:[A] 同构）的有序对。
+
+==== Sara Ayhan 的双类演算 stem:[\lambda^{\mathsf{2Int}}] 与 Dualization Theorem
+
+Ayhan cite:[ayhan2025meaning] 为 Wansing 的双边自然演绎系统 N2Int cite:[wansing2016falsification,wansing2017general] 构造了纯函数式的双类类型 stem:[\lambda]-演算 stem:[\lambda^{\mathsf{2Int}}]，把证明项和反驳项作为两类并行的项来刻画，并据此讨论推导的 Frege 式涵义（sense）与指称（denotation）。
+
+演算区分两类判断：stem:[\Gamma; \Delta \vdash^{ + } t : A] 表示在假设上下文 stem:[\Gamma]（绑定证明变量 stem:[x : A]）与反假设上下文 stem:[\Delta]（绑定反驳变量 stem:[y : B]）下，stem:[t] 是 stem:[A] 的**证明项**；stem:[\Gamma; \Delta \vdash^- r : A] 则表示 stem:[r] 是 stem:[A] 的**反驳项**。下面采用与 N2Int 的双边 Curry 风格规则一致、统一记号的项构造子 cite:[ayhan2025meaning]，列出 stem:[\to] 与 stem:[\prec] 的四对核心规则，呼应语义条款 \eqref{eq:2int-imp}–\eqref{eq:2int-coimp}（stem:[\land, \lor] 的正负两侧规则分别是标准积类型与和类型的对偶互换）：
+
+[stem]
+++++
+\begin{array}{c}
+\dfrac{\Gamma, x : A; \Delta \vdash^+ t : B}{\Gamma; \Delta \vdash^+ \lambda^+ x.\, t : A \to B}\;({\to}\textsc{-I}^+) \qquad
+\dfrac{\Gamma; \Delta \vdash^+ t : A \to B \quad \Gamma; \Delta \vdash^+ u : A}{\Gamma; \Delta \vdash^+ t\, u : B}\;({\to}\textsc{-E}^+) \\[18pt]
+\dfrac{\Gamma; \Delta \vdash^+ t : A \quad \Gamma; \Delta \vdash^- r : B}{\Gamma; \Delta \vdash^- \langle t, r \rangle_\to : A \to B}\;({\to}\textsc{-I}^-) \\[18pt]
+\dfrac{\Gamma; \Delta \vdash^- r : A \to B}{\Gamma; \Delta \vdash^+ \pi_1^\to(r) : A}\;({\to}\textsc{-E}^-_1) \qquad
+\dfrac{\Gamma; \Delta \vdash^- r : A \to B}{\Gamma; \Delta \vdash^- \pi_2^\to(r) : B}\;({\to}\textsc{-E}^-_2) \\[18pt]
+\dfrac{\Gamma; \Delta \vdash^+ t : A \quad \Gamma; \Delta \vdash^- r : B}{\Gamma; \Delta \vdash^+ \langle t, r \rangle_\prec : A \prec B}\;({\prec}\textsc{-I}^+) \\[18pt]
+\dfrac{\Gamma; \Delta \vdash^+ t : A \prec B}{\Gamma; \Delta \vdash^+ \pi_1^\prec(t) : A}\;({\prec}\textsc{-E}^+_1) \qquad
+\dfrac{\Gamma; \Delta \vdash^+ t : A \prec B}{\Gamma; \Delta \vdash^- \pi_2^\prec(t) : B}\;({\prec}\textsc{-E}^+_2) \\[18pt]
+\dfrac{\Gamma; \Delta, y : B \vdash^- r : A}{\Gamma; \Delta \vdash^- \lambda^- y.\, r : A \prec B}\;({\prec}\textsc{-I}^-) \qquad
+\dfrac{\Gamma; \Delta \vdash^- r : A \prec B \quad \Gamma; \Delta \vdash^- s : B}{\Gamma; \Delta \vdash^- r \cdot^- s : A}\;({\prec}\textsc{-E}^-)
+\end{array}
+++++
+
+四组核心 stem:[\beta]-归约如下，每条归约都严格保持项类别与类型：
+
+++++
+\begin{equation}\label{eq:2int-calc-beta}
+\begin{aligned}
+(\lambda^+ x.\, t)\, u &\;\longrightarrow\; t[u/x], &
+(\lambda^- y.\, r) \cdot^- s &\;\longrightarrow\; r[s/y] \\
+\pi_1^\to\bigl(\langle t, r \rangle_\to\bigr) &\;\longrightarrow\; t, &
+\pi_2^\to\bigl(\langle t, r \rangle_\to\bigr) &\;\longrightarrow\; r \\
+\pi_1^\prec\bigl(\langle t, r \rangle_\prec\bigr) &\;\longrightarrow\; t, &
+\pi_2^\prec\bigl(\langle t, r \rangle_\prec\bigr) &\;\longrightarrow\; r
+\end{aligned}
+\end{equation}
+++++
+
+[.para-head]#Dualization Theorem。# 基于 stem:[\lambda^{\mathsf{2Int}}]，Ayhan cite:[ayhan2025meaning] 证明了完整的对偶化定理。对公式递归定义对偶映射 stem:[(\cdot)^d]：令原子命题满足 stem:[p^d = p]，联结词按 stem:[\land \leftrightarrow \lor]、stem:[\top \leftrightarrow \bot]、stem:[(A \to B)^d = B^d \prec A^d] 与 stem:[(A \prec B)^d = B^d \to A^d] 互换。同时互换上下文 stem:[\Gamma] 与 stem:[\Delta] 以及判断极性 stem:[ + ] 与 stem:[ - ]，就可以在两个方向上把任意证明推导与反驳推导系统地互映：
+
+[stem]
+++++
+\bigl(\Gamma; \Delta \vdash^+ t : A\bigr) \;\longmapsto\; \bigl(\Delta^d; \Gamma^d \vdash^- t^d : A^d\bigr), \qquad
+\bigl(\Gamma; \Delta \vdash^- r : A\bigr) \;\longmapsto\; \bigl(\Delta^d; \Gamma^d \vdash^+ r^d : A^d\bigr)
+++++
+
+在项构造子上，该映射把证明侧抽象 stem:[\lambda^{ + } x.\, t] 与反驳侧抽象 stem:[\lambda^- y.\, r] 互换，把函数应用与反驳应用互换，并把跨类配对 stem:[\langle t, r \rangle_\to] 映为 stem:[\langle r^d, t^d \rangle_\prec]（两投影随之互换）。例如，由于 stem:[p^d = p]，恒等证明项 stem:[\lambda^{ + } x.\, x : p \to p] 经对偶化后变为恒等反驳项 stem:[\lambda^- y.\, y : p \prec p]。
+
+[.para-head]#Frege 式涵义与指称。# 在形式结果之外，Ayhan cite:[ayhan2025meaning] 进一步借 stem:[\lambda^{\mathsf{2Int}}] 为双边自然演绎推导区分 Frege 意义下的**指称（denotation）**与**涵义（sense）**。推导的指称由终点项（end-term）在转换等价下的等价类给出——这里的转换不仅包括 \eqref{eq:2int-calc-beta} 中的 stem:[\beta]-归约，也涵盖置换转换（permutation conversion）与简化转换（simplification conversion）——并且进一步扩充同一性判据，将经由对偶映射 stem:[(\cdot)^d] 彼此对应的项视为具有同一指称（否则像 stem:[\lambda^{ + } x.\, x] 与 stem:[\lambda^- y.\, y] 这样不同的 normal form 无法互相转换）。推导的涵义则定义为整棵推导树中出现的所有 stem:[\lambda]-项构成的集合，因此即便处于 normal form 的推导也依然拥有自己的涵义。
+
+在这一扩充判据下，Ayhan cite:[ayhan2025meaning] 论证：一条证明与其经由 Dualization Theorem 得到的对偶反驳共享同一指称，却因推导树中出现的项集合不同而具有不同涵义。需要区分的是，Ayhan cite:[ayhan2025meaning] 借助 stem:[\lambda^{\mathsf{2Int}}] 刻画的是双边**推导的同一性**，而 Ayhan 与 Wansing cite:[ayhan2023synonymy] 则采用不同的证明论方法研究 2Int 中**公式的同义性（synonymy）**，两者处理的对象与方法并不相同。另外，在元理论层面，Ayhan 的论文没有证明 stem:[\lambda^{\mathsf{2Int}}] 的规范化（normalization）与合流性（confluence），这一点与前文已证得强规范化的 N4 演算有所不同。
+
+=== 五种演算对比
+
+下表汇总上述两条路线下的五种代表性演算，对照它们对 stem:[A \prec B] 或 stem:[{\sim}_{\mathsf{N}}(A \to B)] 的计算编码与核心元理论性质：
+
+[cols="2,1,2,2", options="header"]
+|===
+| 演算与代表文献 | 目标逻辑 | stem:[A \prec B] 或 stem:[{\sim}_{\mathsf{N}}(A \to B)] 的计算结构 | 是否需要控制算子 / 核心性质
+
+| Safe stem:[\lambda\mu]-演算 cite:[crolard2004formulae]
+| BiInt / Subtractive Logic
+| stem:[\mathsf{make}(t, \beta)]：值与局部逃逸 continuation 构成的 safe coroutine；stem:[\mathsf{resume}] 恢复执行
+| 需要控制算子（静态 `catch`/`throw`）；以显式依赖追踪保持 subject reduction，并继承无限制演算的强规范化与 Church–Rosser 性质
+
+| 对称矢列演算 stem:[\bar{\lambda}\mu\tilde{\mu}] cite:[curien2000duality,downen2018tutorial]
+| 经典逻辑 / 限制版 BiInt
+| 值侧 stem:[v - e_B]（数据配异常处理器）与余项侧 stem:[\tilde{\lambda}\alpha.\, e_A]（余抽象）互为对偶
+| 需要控制算子（生产者–消费者命令，Cut 临界对区分 CBV/CBN 对偶 cite:[wadler2003call]）；朴素空上下文限制下仍有切消除与 subject reduction 障碍
+
+| 极化双直觉主义项指派 cite:[biasi2008term]
+| 极化双直觉主义系统
+| 在极化系统 stem:[\mathrm{ILP}_{\mathrm{AC}}] 中，正负两侧按极性分为两个片段，由一对对偶否定相连；证明所指派的项经保归约翻译映入带配对与投影的简单类型 stem:[\lambda]-演算
+| 无需控制算子（按极性限制公式构成，属减法路线而非 Nelson N4）；经由上述翻译证得强规范化
+
+| N4 类型化 stem:[\lambda]-演算 cite:[wansing1993logic,kamide2010automating,kamide2015proof]
+| Nelson N4
+| stem:[{\sim}_{\mathsf{N}}(A \to B)] 为纯数据反例对 stem:[\langle t, u \rangle_\to]；stem:[{\sim}_{\mathsf{N}}(A \land B)] 为带标记和类型
+| 无需控制算子；结合置换转换满足强规范化 cite:[kamide2010automating]
+
+| 双类类型 stem:[\lambda]-演算 stem:[\lambda^{\mathsf{2Int}}] cite:[ayhan2025meaning]
+| Wansing 2Int（N2Int）
+| stem:[A \prec B] 证明侧为跨类见证对 stem:[\langle t, r \rangle_\prec]，反驳侧为反驳函数 stem:[\lambda^- y.\, r]
+| 无需控制算子；纯函数式双类归约，满足 Dualization Theorem 并据此区分推导的涵义与指称；原文未证明规范化与合流性
+|===

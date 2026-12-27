@@ -1,0 +1,29 @@
+直觉主义命题逻辑（Int）在联结词结构上并不对称：合取 stem:[\land] 有右伴随蕴含 stem:[\to]，析取 stem:[\lor] 却缺少左伴随。补全这一空缺最直接的办法，是在 Int 的语言中加入二元联结词 **co-implication**（又称 exclusion 或 subtraction，记作 stem:[\prec]）。这套语法并不唯一对应一种逻辑。围绕如何把证伪纳入构造性推理，历史上分化出两条渊源不同的路线：一条是 Cecylia Rauszer 在 1970 年代提出的 BiInt（又称 Heyting–Brouwer 逻辑）cite:[rauszer1974semi,rauszer1974formalization,rauszer1977applications]，在单一真值关系下取序对偶；另一条发端于 David Nelson 在 1949 年提出的 **constructible falsity**（可构造证伪）和 Nelson 逻辑（N3 / N4）cite:[nelson1949constructible,almukdad1984constructible]；Heinrich Wansing 后来从对偶化自然演绎出发得到的双边直觉主义逻辑 2Int cite:[wansing2016falsification] 也可归入这条路线。
+
+[[sec-syntax]]
+== 共同语法与两条对偶路线
+
+BiInt 和 2Int 共享同一套命题公式语法（stem:[p] 取自可数原子命题集）：
+
+[stem]
+++++
+A, B ::= p \mid \bot \mid \top \mid A \land B \mid A \lor B \mid A \to B \mid A \prec B
+++++
+
+文献中 stem:[\prec] 也常记作 stem:[\setminus]、stem:[\leftarrow] 或 stem:[\dot{-}]；本文统一把 stem:[A \prec B] 读作“stem:[A] 排除 stem:[B]”（或“stem:[A] 减去 stem:[B]”）。部分 BiInt 和 subtractive logic 论文在采用不同记号时会互换两个参数的位置，而 2Int 文献通常保持参数顺序不变，仅在读法上有所不同。在 BiInt 中可以不设原始常量，直接取固定原子 stem:[p] 定义 stem:[\top \triangleq p \to p]、stem:[\bot \triangleq p \prec p]；但在 2Int 中允许 truth-value glut，stem:[p \to p] 可以被证伪、stem:[p \prec p] 可以被证实，没有原始常量时无法定义纯真或纯假常量（虽然给出其中之一即可由 stem:[\top = \bot \to \bot] 或 stem:[\bot = \top \prec \top] 定义另一者，但为了保持双边推理对称，上面的语法已将 stem:[\bot] 和 stem:[\top] 一并列为原始联结词）。
+
+借助这两个常量，可以定义两种一元否定：
+
+[stem]
+++++
+\neg A \triangleq A \to \bot, \qquad {\sim} A \triangleq \top \prec A
+++++
+
+其中 stem:[\neg] 是标准的直觉主义否定（BiInt 文献中偶尔也称之为强否定，为了避免和 Nelson 逻辑的 **strong negation** 混淆，下文统一称为直觉主义否定），stem:[{\sim}] 是对偶的 **co-negation**（又称弱否定）。Nelson 逻辑则单独引入原始的 strong negation，下文记作 stem:[{\sim}_{\mathsf{N}}]。
+
+要理解 BiInt 和 2Int 为什么会在同一套语法上分化出两条路线，只需看 Int 和它的序对偶逻辑 **DualInt**（以 stem:[\prec] 替代 stem:[\to]、保持非真关系 stem:[\nVdash] 的逻辑）在信息演化上的方向冲突。在 Int 的 Kripke 模型 stem:[(W, \le, V)] 中，可达关系 stem:[\le] 刻画知识增长，forcing 关系 stem:[\Vdash] 向上单调（**persistence**）：如果 stem:[w \le v] 且 stem:[w \Vdash A]，那么 stem:[v \Vdash A]。取其逆否，“非真”关系 stem:[\nVdash] 必然向下保持：如果 stem:[w \le v] 且 stem:[v \nVdash A]，那么 stem:[w \nVdash A]。因此，Int 的 stem:[\to] 和 DualInt 的 stem:[\prec] 各自只依赖单一方向；一旦放进同一个系统，就必须处理这对相反的保持方向：
+
+* **单边序对偶（BiInt）**：只保留单一的 forcing 关系 stem:[\Vdash]，继续把“未成立”直接等同于 stem:[\nVdash]。于是 stem:[\to] 顺着 stem:[\le] 向前看，stem:[\prec] 只能逆着 stem:[\le] 向后看，两套推理共享同一个保持真值的后承关系。
+* **双边构造（2Int）**：不再把证伪等同于 stem:[\nVdash]，而是在同一框架上同时维护独立的证实关系 stem:[\Vdash^{ + }] 和证伪关系 stem:[\Vdash^-]，要求两者都随 stem:[\le] 向上保持。由此 stem:[\to] 和 stem:[\prec] 都向前看，推演系统也相应分裂为平行的证明和反驳两侧。
+
+下文按“语义—性质—代数”的顺序依次讨论 <<sec-biint,BiInt>>、<<sec-nelson,Nelson 逻辑>> 与 <<sec-2int,2Int>>，随后转向 <<sec-computation,计算视角>> 和 <<sec-set-theoretic,Set-Theoretic Types>>，并将后承分裂、完整矢列演算与代数补证留在文末 <<sec-appendices,附录>>。

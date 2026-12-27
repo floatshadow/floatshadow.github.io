@@ -1,0 +1,106 @@
+.展开正文：LBiI 反例、Display Calculus 与 Nested Sequent
+[%collapsible]
+====
+Rauszer cite:[rauszer1974formalization] 最早为 BiInt 提出了矢列演算。为了说明直接对偶化直觉主义规则所带来的切消除困难，下面采用与 Pinto 和 Uustalu cite:[pinto2018proof] 所讨论的 Dragalin 风格标准式演算 **LBiI** 相近的变体（显式允许弱化和收缩）：平面矢列 stem:[\Gamma \vdash \Delta] 语义上解释为 stem:[\bigwedge \Gamma \le \bigvee \Delta]，stem:[\land, \lor, \top, \bot] 取标准规则，stem:[\to] 和 stem:[\prec] 的规则如下：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma \vdash A, \Delta \quad \Gamma, B \vdash \Delta}{\Gamma, A \to B \vdash \Delta}\;({\to}\textsc{-L}) &
+\dfrac{\Gamma, A \vdash B}{\Gamma \vdash A \to B, \Delta}\;({\to}\textsc{-R}) \\[18pt]
+\dfrac{A \vdash B, \Delta}{\Gamma, A \prec B \vdash \Delta}\;({\prec}\textsc{-L}) &
+\dfrac{\Gamma \vdash A, \Delta \quad \Gamma, B \vdash \Delta}{\Gamma \vdash A \prec B, \Delta}\;({\prec}\textsc{-R})
+\end{array}
+++++
+
+stem:[\to] 右规则丢弃 stem:[\Delta] 是为了避免从 stem:[p \vdash p, \bot] 推出排中律 stem:[\vdash p, \neg p]；对偶地，stem:[\prec] 左规则丢弃 stem:[\Gamma] 是为了避免从 stem:[\top, p \vdash p] 推出 stem:[\top \prec p, p \vdash \emptyset]。注意，从 stem:[\emptyset \vdash A] 经弱化得到 stem:[\top \vdash A]，应用 stem:[({\prec}\textsc{-L})] 得到 stem:[{\sim} A \vdash \emptyset]，再弱化并应用 stem:[({\to}\textsc{-R})] 就推出 stem:[\emptyset \vdash \neg{\sim} A]；由于 stem:[({\prec}\textsc{-L})] 强制清空左侧上下文，加上 Cut 规则后的这一标准式演算刻画的是 wBIL（有限前提情形，由紧致性与一般 wBIL 一致）而非 sBIL。
+
+[.para-head]#Pinto–Uustalu 反例与切消除失效。# 直接对偶化直觉主义规则得到的标准平面矢列演算并不满足切消除。Rauszer cite:[rauszer1974formalization] 早期曾宣称其双直觉主义矢列演算满足切消除；Crolard 在 2001 年提出经典减法矢列演算 stem:[\mathrm{SLK}] 及其 Dragalin 风格受限版本 stem:[\mathrm{SLK}^1] cite:[crolard2001subtractive]（当时仅对经典演算 stem:[\mathrm{SLK}] 猜想了切消除，未讨论受限系统的证明），随后在 2004 年声称给出了 Rauszer 切消除定理的新证明 cite:[crolard2004formulae]。但 Pinto 和 Uustalu cite:[pinto2018proof] 针对这类 Dragalin 风格标准平面矢列演算给出了如下反例矢列：
+
+++++
+\begin{equation}\label{eq:pu-ce}
+p \;\vdash\; q,\; r \to \bigl((p \prec q) \land r\bigr)
+\end{equation}
+++++
+
+该矢列在 BiInt 中是有效的：在任意满足 stem:[p] 的世界 stem:[w]，要么 stem:[w \Vdash q]，要么 stem:[w \nVdash q] 从而 stem:[w \Vdash p \prec q]；后一种情形下，由 persistence 对一切 stem:[v \ge w] 都有 stem:[v \Vdash p \prec q]，进而 stem:[w \Vdash r \to ((p \prec q) \land r)]。如果允许对 stem:[p \prec q] 使用 Cut，\eqref{eq:pu-ce} 有很短的推导：
+
+++++
+\begin{prooftree}
+  \AxiomC{$p \vdash p, q$}
+  \AxiomC{$p, q \vdash q$}
+  \RightLabel{$({\prec}\textsc{-R})$}
+  \BinaryInfC{$p \vdash q,\, p \prec q$}
+  \AxiomC{$p \prec q, r \vdash p \prec q$}
+  \AxiomC{$p \prec q, r \vdash r$}
+  \RightLabel{$({\land}\textsc{-R})$}
+  \BinaryInfC{$p \prec q, r \vdash (p \prec q) \land r$}
+  \RightLabel{$({\to}\textsc{-R})$}
+  \UnaryInfC{$p \prec q \vdash r \to \bigl((p \prec q) \land r\bigr)$}
+  \RightLabel{$\textsc{(Cut)}$}
+  \BinaryInfC{$p \vdash q,\; r \to \bigl((p \prec q) \land r\bigr)$}
+\end{prooftree}
+++++
+
+相反，如果禁止 Cut，\eqref{eq:pu-ce} 根本无法导出。即便任意使用收缩规则，反向搜索只能得到形如 stem:[p^m \vdash q^n, \bigl(r \to ((p \prec q) \land r)\bigr)^k]（stem:[m, n, k \ge 1]）的矢列：这不是初始公理（stem:[p \neq q]）；用弱化规则丢弃任何一类公式，得到的前提都会变成无效矢列（例如丢弃全部 stem:[q] 后，在单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上失效）；唯一可用的逻辑规则是 stem:[({\to}\textsc{-R})]。但 stem:[({\to}\textsc{-R})] 会一并丢弃整个右侧上下文——包括全部 stem:[q]——只留下前提 stem:[p^m, r \vdash (p \prec q) \land r]，该前提在同一个单世界模型 stem:[V(p) = V(q) = V(r) = \{w_0\}] 上立刻失效。症结在于：Cut 先在当前世界把 stem:[p] 拆分为“当前满足 stem:[q]”和“当前满足 stem:[p \prec q]（可持久传递到未来）”两种情形；没有 Cut 时，这一标准平面矢列演算无法在迈向未来世界（应用 stem:[({\to}\textsc{-R})]）的同时记住当前世界尚未消去的旁公式 stem:[q]。
+
+为了恢复切消除，主流做法是扩充矢列结构以保存跨世界或伴随移项后的上下文，或者将 Cut 限制在子公式集合内；代表性的结构扩充与受限 Cut 方案主要有以下几种。
+
+[.para-head]#Display calculus。# Goré 为 BiInt 提出的 **display calculus**（下文记作 stem:[\delta\mathrm{BiInt}]）cite:[gore2000dual] 基于 Belnap 的 display logic cite:[belnap1982display]，将伴随式 \eqref{eq:bi-ha-imp} 和 \eqref{eq:bi-ha-coimp} 直接编码为可逆结构规则，从而借助 C1–C8 条件自动满足语法切消除。它引入随位置改变含义的结构联结词（用 stem:[\tau_L] 和 stem:[\tau_R] 分别表示结构出现在矢列左侧和右侧时的公式翻译）：逗号 stem:[,] 在左侧读作 stem:[\land]、在右侧读作 stem:[\lor]；二元结构联结词 stem:[\gt] 在左侧读作 stem:[\tau_L(X \gt Y) = \tau_L(X) \prec \tau_R(Y)]、在右侧读作 stem:[\tau_R(Y \gt Z) = \tau_L(Y) \to \tau_R(Z)]。两条可逆的 **display postulate**（双横线表示上下互推）配合 stem:[\to] 和 stem:[\prec] 的引入规则如下：
+
+++++
+\begin{prooftree}
+  \AxiomC{$X, Y \vdash Z$}
+  \doubleLine
+  \RightLabel{$\textsc{(rp}_1\textsc{)}$}
+  \UnaryInfC{$X \vdash Y \gt Z$}
+\end{prooftree}
+++++
+
+++++
+\begin{prooftree}
+  \AxiomC{$X \gt Y \vdash Z$}
+  \doubleLine
+  \RightLabel{$\textsc{(rp}_2\textsc{)}$}
+  \UnaryInfC{$X \vdash Y, Z$}
+\end{prooftree}
+++++
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{X \vdash A \quad B \vdash Y}{A \to B \vdash X \gt Y}\;({\to}\textsc{-L}) &
+\dfrac{X \vdash A \gt B}{X \vdash A \to B}\;({\to}\textsc{-R}) \\[18pt]
+\dfrac{A \gt B \vdash Z}{A \prec B \vdash Z}\;({\prec}\textsc{-L}) &
+\dfrac{X \vdash A \quad B \vdash Y}{X \gt Y \vdash A \prec B}\;({\prec}\textsc{-R})
+\end{array}
+++++
+
+借助 stem:[\textsc{rp}_1, \textsc{rp}_2] 以及逗号的交换律和结合律，任意子结构都能单独移置到 stem:[\vdash] 的一侧。在 stem:[\delta\mathrm{BiInt}] 中，\eqref{eq:pu-ce} 不再需要 Cut——stem:[\textsc{rp}_2] 在进入 stem:[({\to}\textsc{-R})] 之前，把 stem:[q] 暂存进了左侧结构 stem:[p \gt q]（下面的推导中 stem:[\textsc{W-L}] 含隐式交换）：
+
+++++
+\begin{prooftree}
+  \AxiomC{$p \vdash p$}
+  \AxiomC{$q \vdash q$}
+  \RightLabel{$({\prec}\textsc{-R})$}
+  \BinaryInfC{$p \gt q \vdash p \prec q$}
+  \RightLabel{$\textsc{(W-L)}$}
+  \UnaryInfC{$p \gt q,\, r \vdash p \prec q$}
+  \AxiomC{$r \vdash r$}
+  \RightLabel{$\textsc{(W-L)}$}
+  \UnaryInfC{$p \gt q,\, r \vdash r$}
+  \RightLabel{$({\land}\textsc{-R})$}
+  \BinaryInfC{$p \gt q,\, r \vdash (p \prec q) \land r$}
+  \doubleLine
+  \RightLabel{$\textsc{(rp}_1\textsc{)}$}
+  \UnaryInfC{$p \gt q \vdash r \gt \bigl((p \prec q) \land r\bigr)$}
+  \RightLabel{$({\to}\textsc{-R})$}
+  \UnaryInfC{$p \gt q \vdash r \to \bigl((p \prec q) \land r\bigr)$}
+  \doubleLine
+  \RightLabel{$\textsc{(rp}_2\textsc{)}$}
+  \UnaryInfC{$p \vdash q,\; r \to \bigl((p \prec q) \land r\bigr)$}
+\end{prooftree}
+++++
+
+[.para-head]#Nested sequent、标号演算与 analytic cut。# 为了克服 display postulate 可逆移项容易在反向证明搜索中引发循环的问题，后续研究发展出 **nested sequent**、标号演算与 analytic cut 等替代路线。Goré、Postniece 和 Tiu cite:[gore2008cut] 改用 nested sequent（以普通双边矢列为节点的树）构造了演算 stem:[\mathbf{LBiInt}_1] 和 stem:[\mathbf{LBiInt}_2]：在树状矢列中，上述推导把 stem:[\bigl(r \vdash (p \prec q) \land r\bigr)] 嵌入为当前节点的子节点，让 stem:[q] 留在父节点中不会丢失；其中浅层演算 stem:[\mathbf{LBiInt}_1] 仍保留类 display 的可逆结构移项以完成纯语法切消除，stem:[\mathbf{LBiInt}_2] 则把结构规则吸收进逻辑规则以便于证明搜索。随后，Postniece cite:[postniece2009deep] 进一步提出了深推理演算 stem:[\mathbf{DBiInt}]（不过朴素的 stem:[\mathbf{DBiInt}] 反向搜索并不会自动终止，仍需施加额外限制才能保证终止性）。除此之外，Pinto 和 Uustalu cite:[pinto2018proof] 构造了直接编码 Kripke 可达关系的 labelled sequent 演算，并建立了标准式、nested sequent 和标号演算之间的翻译；Kowalski 和 Ono cite:[kowalski2017analytic] 则表明这类标准式演算只需保留限制在子公式集合内的 analytic cut 就能保持完备。
+====

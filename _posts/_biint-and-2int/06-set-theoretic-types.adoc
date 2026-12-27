@@ -1,0 +1,108 @@
+[[sec-set-theoretic]]
+== 旁支对比：Set-Theoretic Types 中的函数类型与否定
+
+<<sec-computation,上一节>>讨论的否定类型都位于 Curry–Howard 对应框架下，用来刻画命题的不可证性、控制流逃逸或可构造反驳。程序设计语言中还有另一条同样广泛使用否定类型的路线：**set-theoretic types** 与 **semantic subtyping**，由 Frisch、Castagna 和 Benzaken 系统建立 cite:[castagna2005gentle,frisch2008semantic]，并实际用于 CDuce 等语言。在这套体系里，类型不是命题，而是运行时值域的子集；子类型关系 stem:[t_1 \le t_2] 直接定义为集合包含 stem:[\llbracket t_1 \rrbracket \subseteq \llbracket t_2 \rrbracket]（等价于 stem:[\llbracket t_1 \land \neg t_2 \rrbracket = \emptyset]），语义等价记作 stem:[t_1 \simeq t_2]（即 stem:[\llbracket t_1 \rrbracket = \llbracket t_2 \rrbracket]）。并类型 stem:[\lor]、交类型 stem:[\land]、否定类型 stem:[\neg]、空类型 stem:[\mathbf{0}] 与顶类型 stem:[\mathbf{1}] 分别对应集合的并、交、补、空集与全集，在语义等价意义下构成完整的经典布尔代数。
+
+=== 语义域、Bootstrap 与函数类型
+
+把语义子类型推广到含函数类型的语言时，首先会遇到两个基础障碍。一是 **Cantor 基数障碍**：如果把函数类型解释为完整的集合论函数空间 stem:[\mathcal{D}^{\mathcal{D}}]，任意至少含两个元素的集合都满足 stem:[|\mathcal{D}| < |\mathcal{D}^{\mathcal{D}}|]，不存在非平凡的值域 stem:[\mathcal{D}] 能把自身的函数空间容纳在内。二是**类型检查与子类型关系的循环依赖**：定义语言中良类型的运行时值需要先有子类型关系，而定义语义子类型又需要先有值域。
+
+Frisch、Castagna 与 Benzaken 通过 **bootstrap** 构造解决了这两个问题 cite:[frisch2008semantic]。第一步不依赖语言语法，直接归纳构造一个外延语义域 stem:[\mathcal{D}]：它由基本常量集 stem:[\mathcal{C}]、有序对以及**有限输入–输出关系** stem:[\mathcal{F} \triangleq \mathcal{P}_{\mathrm{fin}}(\mathcal{D} \times \mathcal{D}_\Omega)] 组成（取如下集合方程的最小解），其中 stem:[\mathcal{D}_\Omega \triangleq \mathcal{D} \cup \{\Omega\}] 在值域之外额外加入一个错误标记 stem:[\Omega \notin \mathcal{D}]：
+
+[stem]
+++++
+\mathcal{D} \;\cong\; \mathcal{C} + (\mathcal{D} \times \mathcal{D}) + \mathcal{P}_{\mathrm{fin}}(\mathcal{D} \times \mathcal{D}_\Omega)
+++++
+
+用有限关系替代全体函数直接绕开了基数障碍（对无穷集合而言，有限子集族不会提升基数）。在这一模型中，函数类型 stem:[t_1 \to t_2] 解释为
+
+++++
+\begin{equation}\label{eq:st-arrow}
+\llbracket t_1 \to t_2 \rrbracket \;\triangleq\; \bigl\{\, R \in \mathcal{F} \;\big|\; \forall (d, d') \in R.\; (d \in \llbracket t_1 \rrbracket \implies d' \in \llbracket t_2 \rrbracket) \,\bigr\}
+\end{equation}
+++++
+
+这一有限关系模型不仅避开了基数障碍，而且给出的正是预期的精确子类型关系。在 Frisch–Castagna–Benzaken（下称 FCB）的语义框架中 cite:[frisch2008semantic]，对任意集合论解释 stem:[\llbracket \cdot \rrbracket] 都可以伴随定义一个**外延解释** stem:[E(\cdot)]：它直接解释常量与有序对（stem:[E(t_1 \times t_2) \triangleq \llbracket t_1 \rrbracket \times \llbracket t_2 \rrbracket]），把布尔连接词解释为对应外延值域上的集合运算，而在顶层箭头上遍历 stem:[\mathcal{D} \times \mathcal{D}_\Omega] 上的全体（可以无限的）关系而非仅限有限关系：
+
+[stem]
+++++
+E(t_1 \to t_2) \;\triangleq\; \bigl\{\, R \subseteq \mathcal{D} \times \mathcal{D}_\Omega \;\big|\; \forall (d, d') \in R.\; (d \in \llbracket t_1 \rrbracket \implies d' \in \llbracket t_2 \rrbracket) \,\bigr\}
+++++
+
+如果 stem:[\llbracket \cdot \rrbracket] 与 stem:[E(\cdot)] 在空性上一致，即对任意类型 stem:[t] 都有 stem:[\llbracket t \rrbracket = \emptyset \iff E(t) = \emptyset]，就称该解释满足 FCB 的 **model 条件**；此时 stem:[\llbracket \cdot \rrbracket] 与 stem:[E(\cdot)] 诱导出完全相同的子类型关系（因为 stem:[t_1 \le t_2] 等价于 stem:[t_1 \land \neg t_2] 为空）。有限关系模型 stem:[\mathcal{F} = \mathcal{P}_{\mathrm{fin}}(\mathcal{D} \times \mathcal{D}_\Omega)] 恰好满足这一条件：一方面，每个有限关系本身就是 stem:[\mathcal{D} \times \mathcal{D}_\Omega] 的子集；另一方面，正箭头条件对取子关系保持封闭，因此任何见证 stem:[t_1 \not\le t_2]（即某个合取子句非空）的关系 stem:[R \subseteq \mathcal{D} \times \mathcal{D}_\Omega]，都只需截取其中分别违背有限条否定箭头的反例输入–输出对，即可得到同样见证非空的有限关系（有限限制性质）。由此可见，用有限关系代替全体关系不会丢失任何子类型区分。
+
+第二步，用 \eqref{eq:st-arrow} 与布尔集合运算诱导出子类型关系 stem:[t_1 \le t_2 \iff \llbracket t_1 \rrbracket \subseteq \llbracket t_2 \rrbracket]，并将该关系放入目标编程语言的类型系统与运行时分派语义中。第三步完成 bootstrap 闭环：定义语言中良类型的闭值解释 stem:[\llbracket t \rrbracket_{\mathcal{V}} \triangleq \{v \mid \emptyset \vdash v : t\}]，证明操作语义中的良类型值诱导出的包含关系与第一步构造的语义模型完全一致（即 stem:[\llbracket t_1 \rrbracket \subseteq \llbracket t_2 \rrbracket \iff \llbracket t_1 \rrbracket_{\mathcal{V}} \subseteq \llbracket t_2 \rrbracket_{\mathcal{V}}]，等价于空性一致 stem:[\llbracket t \rrbracket = \emptyset \iff \llbracket t \rrbracket_{\mathcal{V}} = \emptyset]）。
+
+\eqref{eq:st-arrow} 中引入 stem:[\Omega] 与允许空关系 stem:[\emptyset \in \mathcal{F}] 带来了两条直接而关键的语义后果：
+
+[.para-head]#错误标记 stem:[\Omega] 防止函数定义域信息丢失。# 因为 stem:[\Omega \notin \mathcal{D}]，对任意类型 stem:[t_2]（包括顶类型 stem:[\mathbf{1}]）都有 stem:[\Omega \notin \llbracket t_2 \rrbracket]。所以只要关系 stem:[R] 含有一条 stem:[(d, \Omega)] 且 stem:[d \in \llbracket t_1 \rrbracket]，stem:[R] 就不属于 stem:[\llbracket t_1 \to t_2 \rrbracket]，这正好刻画了在定义域外调用函数时触发运行时类型错误的行为。如果去掉 stem:[\Omega]，让每条输出都落在 stem:[\mathcal{D} = \llbracket \mathbf{1} \rrbracket] 内，就会导致对所有 stem:[t_1] 都有 stem:[\llbracket t_1 \to \mathbf{1} \rrbracket = \mathcal{F}]，从而错误地推出 stem:[\mathbf{0} \to \mathbf{1} \le \mathbf{1} \to \mathbf{1}]。引入 stem:[\Omega] 后，任取 stem:[d_0 \in \mathcal{D}]，有限关系 stem:[R = \{(d_0, \Omega)\}] 属于 stem:[\llbracket \mathbf{0} \to \mathbf{1} \rrbracket] 但不属于 stem:[\llbracket \mathbf{1} \to \mathbf{1} \rrbracket]，两者由此严格分开。
+
+[.para-head]#空关系 stem:[\emptyset \in \mathcal{F}] 刻画发散函数，并使每个箭头类型非空。# 一方面，因为 stem:[\llbracket \mathbf{0} \rrbracket = \emptyset] 使 \eqref{eq:st-arrow} 中的前提恒假，所有 stem:[R \in \mathcal{F}] 都属于 stem:[\llbracket \mathbf{0} \to \mathbf{1} \rrbracket]，所以 stem:[\mathbf{0} \to \mathbf{1}] 是表示“全体函数”的顶函数类型。另一方面，空关系 stem:[\emptyset \in \mathcal{F}] 无条件满足 \eqref{eq:st-arrow}，因而属于每一个箭头类型；特别地，stem:[\llbracket \mathbf{1} \to \mathbf{0} \rrbracket = \{\emptyset\} \neq \emptyset]，对应永不返回值的发散函数（例如 stem:[\mathsf{fun}\,(x : \mathbf{1}) \to \mathsf{loop}\, x]）。更一般地，任意有限个正箭头类型的交集都包含 stem:[\emptyset]，因此总是为非空集合。
+
+=== 否定语义：函数类型的否定究竟是什么
+
+任意类型的否定直接取值域补集 stem:[\llbracket \neg t \rrbracket \triangleq \mathcal{D} \setminus \llbracket t \rrbracket]，所以经典恒等式 stem:[\neg\neg t \simeq t] 和 stem:[t \lor \neg t \simeq \mathbf{1}] 自动成立。把补运算套用到 \eqref{eq:st-arrow}，就得到函数类型否定 stem:[\neg(s \to t)] 的语义：
+
+++++
+\begin{equation}\label{eq:st-neg-arrow}
+\llbracket \neg(s \to t) \rrbracket \;=\; (\mathcal{D} \setminus \mathcal{F}) \;\cup\; \bigl\{\, R \in \mathcal{F} \;\big|\; \exists (d, d') \in R.\; (d \in \llbracket s \rrbracket \text{ 且 } d' \notin \llbracket t \rrbracket) \,\bigr\}
+\end{equation}
+++++
+
+等式右端由两部分组成：所有非函数值（常量、有序对等），以及至少包含一条**反例对** stem:[(d, d') \in R] 的有限关系——在某个输入 stem:[d \in \llbracket s \rrbracket] 上，输出 stem:[d'] 落在 stem:[\llbracket t \rrbracket] 之外（既可能是 stem:[\llbracket \neg t \rrbracket] 中的普通值，也可能是错误标记 stem:[\Omega]）。如果只考虑函数范围内的否定，只需与顶函数类型取交，写作 stem:[(\mathbf{0} \to \mathbf{1}) \land \neg(s \to t)]。理解 \eqref{eq:st-neg-arrow} 时，需要避开两条常见误解：
+
+[.para-head]#stem:[\neg(s \to t)] 不等于 stem:[s \to \neg t]。# 即使把 stem:[\neg(s \to t)] 限制到函数集合内，两者仍然不等价：stem:[\neg(s \to t)] 是存在条件，只要求至少有一个 stem:[s] 输入违背 stem:[t]；而 stem:[s \to \neg t] 是全称条件，要求每个 stem:[s] 输入除发散外只能返回 stem:[\neg t] 中的值（且不触发 stem:[\Omega]）。考虑把 stem:[0] 映为 stem:[\mathsf{true}]、把非零整数 stem:[n] 映为 stem:[n] 的分段重载函数，取该函数图在模型中的有限近似 stem:[R \in \mathcal{F}]，使其包含 stem:[(0, \mathsf{true})] 和 stem:[(1, 1)]：前者见证了 stem:[R \in \llbracket \neg(\mathsf{Int} \to \mathsf{Int}) \rrbracket]，但后者说明 stem:[R \notin \llbracket \mathsf{Int} \to \neg\mathsf{Int} \rrbracket]。
+
+[.para-head]#允许发散函数时，连 stem:[s \to \neg t \le \neg(s \to t)] 也不成立。# 由 \eqref{eq:st-arrow} 可直接算出 stem:[\llbracket (s \to t) \land (s \to \neg t) \rrbracket = \llbracket s \to (t \land \neg t) \rrbracket = \llbracket s \to \mathbf{0} \rrbracket]。因为空关系属于每个箭头类型，该交集非空（由在 stem:[s] 上发散的函数见证），所以 stem:[\llbracket s \to \neg t \rrbracket \not\subseteq \llbracket \neg(s \to t) \rrbracket]；同样地，任意有限个正箭头类型的交集在静态子类型意义下都不是 stem:[\neg(s \to t)] 的子类型。
+
+[.para-head]#与本文逻辑路线的对照。# 回到全文主线，set-theoretic types 的否定是值域分类器上的经典布尔补，满足排中律与双重否定消去，而非 Curry–Howard 意义下的证明与反驳。不过，\eqref{eq:st-neg-arrow} 把函数类型的否定刻画为“存在反例输入–输出对 stem:[(d, d') \in R] 使 stem:[d \in \llbracket s \rrbracket] 且 stem:[d' \notin \llbracket t \rrbracket]”，在结构上直接呼应 Nelson 逻辑与 2Int 中蕴含的可构造证伪 stem:[{\sim}_{\mathsf{N}}(A \to B) \equiv A \land {\sim}_{\mathsf{N}} B]：即便脱离构造性逻辑，否定一个函数时“给出满足前提却违背结论的见证对”这一模式依然会再次出现。
+
+=== 子类型判定与程序中的构造实例
+
+[.para-head]#核心判定：箭头的 FCB 分解引理。# 判定 stem:[t_1 \le t_2] 等价于判定 stem:[\llbracket t_1 \land \neg t_2 \rrbracket = \emptyset]。把类型展开为析取范式（DNF）后，常量、有序对和函数三个不相交域分量可以分别检查；函数分量归结为判定合取式 stem:[\bigwedge_{i \in P}(s_i \to t_i) \land \bigwedge_{j \in N}\neg(s'_j \to t'_j)] 在 stem:[\mathcal{F}] 内是否为空。记各分量语义为 stem:[S_i = \llbracket s_i \rrbracket]、stem:[T_i = \llbracket t_i \rrbracket]、stem:[S'_j = \llbracket s'_j \rrbracket]、stem:[T'_j = \llbracket t'_j \rrbracket]，并将集合上的箭头记作 stem:[S \to T \triangleq \{R \in \mathcal{F} \mid \forall (d, d') \in R.\; (d \in S \implies d' \in T)\}]，该空性问题等价于包含关系 stem:[\bigcap_{i \in P}(S_i \to T_i) \subseteq \bigcup_{j \in N}(S'_j \to T'_j)]（当 stem:[P = \emptyset] 时左端空交取为 stem:[\mathcal{F}]）。当 stem:[N = \emptyset] 时，因为空关系属于每个箭头类型，左端非空（包含关系永不成立）；当 stem:[N \neq \emptyset] 时，FCB 给出了如下充要条件 cite:[frisch2008semantic]：
+
+++++
+\begin{equation}\label{eq:st-decomp}
+\begin{aligned}
+&\bigcap_{i \in P} (S_i \to T_i) \subseteq \bigcup_{j \in N} (S'_j \to T'_j)
+\;\iff\; \exists j \in N.\; \biggl( S'_j \subseteq \bigcup_{i \in P} S_i \\
+&\qquad \land\; \forall P' \subsetneq P.\; \Bigl( S'_j \subseteq \bigcup_{i \in P'} S_i \;\lor\; \bigcap_{i \in P \setminus P'} T_i \subseteq T'_j \Bigr) \biggr)
+\end{aligned}
+\end{equation}
+++++
+
+这一分解依赖两个机制。其一，有限关系允许把针对不同 stem:[j \in N] 的反例对直接合并：如果对每个 stem:[j \in N] 都存在单对反例 stem:[(d_j, d'_j)] 使 stem:[\{(d_j, d'_j)\} \in \bigcap_{i \in P}(S_i \to T_i) \setminus (S'_j \to T'_j)]，那么有限关系 stem:[R = \{(d_j, d'_j) \mid j \in N\} \in \mathcal{F}] 同时属于左端且不属于任何 stem:[S'_j \to T'_j]；由此得到箭头交集的**凸性**，即只有当某个单独的 stem:[S'_j \to T'_j] 已经覆盖左端时，整个并集才能覆盖左端（对应外层的 stem:[\exists j \in N]）。其二，固定该 stem:[j] 后，按候选反例输入 stem:[d \in S'_j] 落在哪些 stem:[S_i] 之外（令 stem:[P' = \{i \in P \mid d \notin S_i\}]）分类：对真子集 stem:[P' \subsetneq P]，输出 stem:[d'] 受非空交集 stem:[\bigcap_{i \in P \setminus P'} T_i] 约束；而边界情形 stem:[P' = P] 表示 stem:[d] 不在任何 stem:[S_i] 中，此时对 stem:[d' \in \mathcal{D}_\Omega] 没有输出约束（在 stem:[\mathcal{D}_\Omega] 中的空交为整个 stem:[\mathcal{D}_\Omega]），由于 stem:[\Omega \in \mathcal{D}_\Omega \setminus T'_j] 永远不会被 stem:[T'_j] 覆盖，边界条件直接退化为 stem:[S'_j \subseteq \bigcup_{i \in P} S_i]。
+
+[.para-head]#程序中的使用方式：(abstr) 规则、重载交类型与 typecase 细化。# 源语言不需要为 stem:[\neg(s \to t)] 单独设立新的项构造子，函数仍写成普通的重载递归抽象，并标注由正箭头构成的交类型接口 stem:[I = \bigwedge_{i \in P}(s_i \to t_i)]。关键在于 Frisch–Castagna–Benzaken（§3.3）cite:[frisch2008semantic] 给出的 `(abstr)` 类型规则：对于任意包含否定箭头的交类型
+
+[stem]
+++++
+t \;=\; I \land \bigwedge_{j \in N} \neg(s'_j \to t'_j)
+++++
+
+只要 stem:[t] **非空**——由 \eqref{eq:st-decomp}，这等价于 stem:[I \not\le \bigvee_{j \in N}(s'_j \to t'_j)]——并且对每个 stem:[i \in P]，在函数体的类型上下文中同时绑定自引用递归变量 stem:[f : t] 与参数 stem:[x : s_i] 后都有 stem:[\Gamma, f : t, x : s_i \vdash e : t_i]，该递归抽象就可以直接被赋予类型 stem:[t]。例如，前述分段重载闭包 stem:[f] 标注接口 stem:[t_f = (\{0\} \to \mathsf{Bool}) \land ((\mathsf{Int} \setminus \{0\}) \to \mathsf{Int})]，由 \eqref{eq:st-decomp} 可以验算 stem:[t_f \le \mathsf{Int} \to (\mathsf{Int} \lor \mathsf{Bool})] 且 stem:[t_f \not\le \mathsf{Int} \to \mathsf{Int}]。尽管静态子类型上 stem:[t_f \not\le \neg(\mathsf{Int} \to \mathsf{Int})]（因为空关系属于每个箭头类型），但 stem:[t_f \not\le \mathsf{Int} \to \mathsf{Int}] 保证了交类型 stem:[t_f \land \neg(\mathsf{Int} \to \mathsf{Int})] 非空，因此闭包 stem:[f] 本身可以通过 `(abstr)` 规则直接获得类型 stem:[t_f \land \neg(\mathsf{Int} \to \mathsf{Int})]。
+
+这一规则支撑了两项基础性质。其一，`(abstr)` 保证每个含否定箭头的非空函数交类型都有良类型闭包作为成员（即 stem:[\llbracket t \rrbracket_{\mathcal{V}} \neq \emptyset]）；结合前文按最小不动点归纳构造的语义域 stem:[\mathcal{D}] 所满足的**良基性（well-foundedness，即不能无穷地把有序对逐次拆成分量）**，两者共同确立了 bootstrap 构造中的等价 stem:[\llbracket t_1 \rrbracket \subseteq \llbracket t_2 \rrbracket \iff \llbracket t_1 \rrbracket_{\mathcal{V}} \subseteq \llbracket t_2 \rrbracket_{\mathcal{V}}]（见 FCB cite:[frisch2008semantic]，Theorem 5.5）。
+
+其二，`(abstr)` 维系了运行时类型分派 `typecase` 下的 **subject reduction**。闭包在运行时携带自身声明的接口类型 stem:[I]，无需检查函数体即可完成类型测试：当 `typecase` 的目标类型是单个箭头类型 stem:[s \to t] 时，直接用 \eqref{eq:st-decomp} 判定 stem:[I \le s \to t] 即可；对于一般的箭头布尔组合，运行时测试则需要借助完整的语义子类型判定，将目标类型的函数分量展开为析取范式，检查是否存在某个合取子句，使 stem:[I] 小于等于其中每条正箭头且不小于等于其中任何一条负箭头（这恰好等价于该闭包能够经由 `(abstr)` 规则获得目标类型）。为了清晰展示分支细化过程，下面的代码片段以常见的单个箭头目标类型 stem:[(\mathsf{Int} \to \mathsf{Int})] 为例：
+
+[source,text]
+----
+(* 设 x : T，其中 T = (Int -> Int) | (Bool -> Bool) *)
+typecase x of
+  | (Int -> Int) => x 1
+  | y            => y true
+----
+
+在第一条分支中，`x` 的类型被细化为 stem:[T \land (\mathsf{Int} \to \mathsf{Int})]；在默认分支中，类型检查器自动用差集把 `y` 的静态类型细化为 stem:[T \setminus (\mathsf{Int} \to \mathsf{Int}) = T \land \neg(\mathsf{Int} \to \mathsf{Int})]，由布尔分配律得到
+
+[stem]
+++++
+\begin{aligned}
+\bigl((\mathsf{Int} \to \mathsf{Int}) \lor (\mathsf{Bool} \to \mathsf{Bool})\bigr) \land \neg(\mathsf{Int} \to \mathsf{Int})
+&\;\simeq\; (\mathsf{Bool} \to \mathsf{Bool}) \land \neg(\mathsf{Int} \to \mathsf{Int}) \\
+&\;\le\; \mathsf{Bool} \to \mathsf{Bool}
+\end{aligned}
+++++
+
+因此 `y true` 可以安全通过类型检查。同理，如果把携带接口 stem:[t_f] 的闭包 stem:[f] 在某个超类型 stem:[T]（满足 stem:[t_f \le T]，例如 stem:[T = \mathbf{0} \to \mathbf{1}] 或 stem:[T = (\mathsf{Int} \to \mathsf{Int}) \lor t_f]）下传入测试 stem:[\mathsf{Int} \to \mathsf{Int}] 的 `typecase`，运行时检查 stem:[t_f \le \mathsf{Int} \to \mathsf{Int}] 失败，就会把 stem:[f] 分派到默认分支并代入静态类型为 stem:[T \land \neg(\mathsf{Int} \to \mathsf{Int})] 的变量 `y`（特别地，当 stem:[T = (\mathsf{Int} \to \mathsf{Int}) \lor t_f] 时，由布尔分配律化简为 stem:[T \land \neg(\mathsf{Int} \to \mathsf{Int}) \simeq t_f \land \neg(\mathsf{Int} \to \mathsf{Int})]）。正因为 `(abstr)` 允许直接给 stem:[f] 赋予类型 stem:[t_f \land \neg(\mathsf{Int} \to \mathsf{Int})]，再结合 stem:[t_f \le T] 的子类型提升即可得到 stem:[f : T \land \neg(\mathsf{Int} \to \mathsf{Int})]，代换后的归约步骤由此保持良类型。此外，由于运行时 `typecase` 只比较闭包声明的接口而不执行函数体，即便是一个处处发散的闭包，只要其声明接口不小于等于 stem:[\mathsf{Int} \to \mathsf{Int}]（例如标注接口 stem:[t_f] 的死循环函数），同样会进入 stem:[\neg(\mathsf{Int} \to \mathsf{Int})] 分支，而无需在操作上实际产出一条反例输入–输出对。

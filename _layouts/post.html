@@ -134,4 +134,52 @@ layout: default
 </script>
 {% endif %}
 
+<script>
+  (function () {
+    const findTarget = (hash) => {
+      if (!hash || hash.length < 2 || hash[0] !== '#') return null;
+      const rawId = hash.slice(1);
+      let target = document.getElementById(rawId);
+      if (!target) {
+        try {
+          target = document.getElementById(decodeURIComponent(rawId));
+        } catch (_) {
+          return null;
+        }
+      }
+      return target;
+    };
+    const revealDetails = (hash) => {
+      const target = findTarget(hash);
+      if (!target) return null;
+      let node = target;
+      while (node && node !== document.body) {
+        if (node.tagName === 'DETAILS') node.open = true;
+        node = node.parentElement;
+      }
+      const sib = target.nextElementSibling;
+      if (sib && sib.tagName === 'DETAILS') sib.open = true;
+      return target;
+    };
+    const revealCurrent = () => revealDetails(window.location.hash);
+    revealCurrent();
+    window.addEventListener('hashchange', revealCurrent);
+    document.addEventListener('click', (e) => {
+      const link = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+      if (link) revealDetails(link.getAttribute('href'));
+    });
+    window.addEventListener('load', () => {
+      if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise) {
+        window.MathJax.startup.promise.then(() => {
+          const target = revealCurrent();
+          if (target) target.scrollIntoView();
+        });
+      }
+    });
+    window.addEventListener('beforeprint', () => {
+      document.querySelectorAll('details').forEach((d) => { d.open = true; });
+    });
+  })();
+</script>
+
 <script type="module" src="{{ site.baseurl }}/assets/js/ref-popover.js"></script>

@@ -1,0 +1,81 @@
+.展开正文：SC2Int 全部 24 条规则与 G3ip Cut-Free 抬升
+[%collapsible]
+====
+[.para-head]#完整 SC2Int 规则与 Cut 可容许性。# Ayhan cite:[ayhan2020cutfree,ayhan2023synonymy] 提出的 G3ip 风格双边矢列演算 **SC2Int** 共包含 24 条初始与逻辑规则，在不引入 nested sequent 或 display postulate 的前提下即满足弱化、收缩以及双极性 Cut 的可容许性。矢列写作 stem:[\Gamma; \Delta \vdash^* C]（stem:[\Gamma, \Delta] 为多重集，stem:[* \in \{ + , -\}]）；逻辑规则中，上标 stem:[a] 表示主公式位于假设区 stem:[\Gamma]，上标 stem:[c] 表示主公式位于反假设区 stem:[\Delta]。
+
+初始矢列与常量规则（stem:[\bot] 的证明和 stem:[\top] 的反驳在语义上永不成立，因此可推出任意极性的结论 stem:[C]）：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c@{\qquad}c}
+\overline{\Gamma, p; \Delta \vdash^+ p}\;(\textsc{id}^+) &
+\overline{\Gamma; \Delta \vdash^+ \top}\;({\top}\textsc{-R}^+) &
+\overline{\Gamma, \bot; \Delta \vdash^* C}\;({\bot}\textsc{-L}^a) \\[12pt]
+\overline{\Gamma; \Delta, p \vdash^- p}\;(\textsc{id}^-) &
+\overline{\Gamma; \Delta \vdash^- \bot}\;({\bot}\textsc{-R}^-) &
+\overline{\Gamma; \Delta, \top \vdash^* C}\;({\top}\textsc{-L}^c)
+\end{array}
+++++
+
+合取和析取规则（stem:[i \in \{1, 2\}]，其中 stem:[({\land}\textsc{-R}^-_i)] 和 stem:[({\lor}\textsc{-R}^{ + }_i)] 各计两条）：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma, A, B; \Delta \vdash^* C}{\Gamma, A \land B; \Delta \vdash^* C}\;({\land}\textsc{-L}^a) &
+\dfrac{\Gamma; \Delta \vdash^+ A \quad \Gamma; \Delta \vdash^+ B}{\Gamma; \Delta \vdash^+ A \land B}\;({\land}\textsc{-R}^+) \\[18pt]
+\dfrac{\Gamma; \Delta, A \vdash^* C \quad \Gamma; \Delta, B \vdash^* C}{\Gamma; \Delta, A \land B \vdash^* C}\;({\land}\textsc{-L}^c) &
+\dfrac{\Gamma; \Delta \vdash^- A_i}{\Gamma; \Delta \vdash^- A_1 \land A_2}\;({\land}\textsc{-R}^-_i) \\[18pt]
+\dfrac{\Gamma, A; \Delta \vdash^* C \quad \Gamma, B; \Delta \vdash^* C}{\Gamma, A \lor B; \Delta \vdash^* C}\;({\lor}\textsc{-L}^a) &
+\dfrac{\Gamma; \Delta \vdash^+ A_i}{\Gamma; \Delta \vdash^+ A_1 \lor A_2}\;({\lor}\textsc{-R}^+_i) \\[18pt]
+\dfrac{\Gamma; \Delta, A, B \vdash^* C}{\Gamma; \Delta, A \lor B \vdash^* C}\;({\lor}\textsc{-L}^c) &
+\dfrac{\Gamma; \Delta \vdash^- A \quad \Gamma; \Delta \vdash^- B}{\Gamma; \Delta \vdash^- A \lor B}\;({\lor}\textsc{-R}^-)
+\end{array}
+++++
+
+蕴含和 co-implication 规则（为吸收收缩规则，stem:[({\to}\textsc{-L}^a)] 和 stem:[({\prec}\textsc{-L}^c)] 在左前提中各自保留主公式）：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma, A \to B; \Delta \vdash^+ A \quad \Gamma, B; \Delta \vdash^* C}{\Gamma, A \to B; \Delta \vdash^* C}\;({\to}\textsc{-L}^a) &
+\dfrac{\Gamma, A; \Delta \vdash^+ B}{\Gamma; \Delta \vdash^+ A \to B}\;({\to}\textsc{-R}^+) \\[18pt]
+\dfrac{\Gamma, A; \Delta, B \vdash^* C}{\Gamma; \Delta, A \to B \vdash^* C}\;({\to}\textsc{-L}^c) &
+\dfrac{\Gamma; \Delta \vdash^+ A \quad \Gamma; \Delta \vdash^- B}{\Gamma; \Delta \vdash^- A \to B}\;({\to}\textsc{-R}^-) \\[18pt]
+\dfrac{\Gamma, A; \Delta, B \vdash^* C}{\Gamma, A \prec B; \Delta \vdash^* C}\;({\prec}\textsc{-L}^a) &
+\dfrac{\Gamma; \Delta \vdash^+ A \quad \Gamma; \Delta \vdash^- B}{\Gamma; \Delta \vdash^+ A \prec B}\;({\prec}\textsc{-R}^+) \\[18pt]
+\dfrac{\Gamma; \Delta, A \prec B \vdash^- B \quad \Gamma; \Delta, A \vdash^* C}{\Gamma; \Delta, A \prec B \vdash^* C}\;({\prec}\textsc{-L}^c) &
+\dfrac{\Gamma; \Delta, B \vdash^- A}{\Gamma; \Delta \vdash^- A \prec B}\;({\prec}\textsc{-R}^-)
+\end{array}
+++++
+
+在 SC2Int 中，弱化、收缩以及如下两条分别匹配 stem:[ + ] 和 stem:[ - ] 极性的 Cut 规则全部可容许 cite:[ayhan2020cutfree,ayhan2023synonymy]：
+
+[stem]
+++++
+\begin{array}{c@{\qquad}c}
+\dfrac{\Gamma; \Delta \vdash^+ A \quad \Gamma', A; \Delta' \vdash^* C}{\Gamma, \Gamma'; \Delta, \Delta' \vdash^* C}\;(\textsc{Cut}^+) &
+\dfrac{\Gamma; \Delta \vdash^- A \quad \Gamma'; \Delta', A \vdash^* C}{\Gamma, \Gamma'; \Delta, \Delta' \vdash^* C}\;(\textsc{Cut}^-)
+\end{array}
+++++
+
+注意 stem:[\textsc{Cut}^{ + }] 和 stem:[\textsc{Cut}^-] 之间没有跨极性碰撞规则：即使同时拥有 stem:[\vdash^{ + } A] 和 stem:[\vdash^- A]，也没有规则能直接消去 stem:[A] 推出任意结论；结合 SC2Int 的 cut-free 性质以及单世界 glut 反模型（stem:[p; p \nvdash^{ + } q]），整个系统是 paraconsistent 的。对照 <<sec-nelson,Nelson 逻辑>>中的 GN4 可以看出，SC2Int 把原本写在单边矢列左侧的 stem:[{\sim}_{\mathsf{N}} A] 移入反假设区 stem:[\Delta]，把结论 stem:[\vdash {\sim}_{\mathsf{N}} C] 改写为 stem:[\vdash^- C]，并去掉了 stem:[{\sim}_{\mathsf{N}}{\sim}_{\mathsf{N}}] 规则；如果像 GN3 那样额外加入原子跨极性碰撞公理 stem:[\overline{\Gamma, p; \Delta, p \vdash^* C}]（一般公式 stem:[A] 的对应形式同样可由结构归纳导出），就得到对应 N3 的一致版本。
+
+[.para-head]#向 Int 的完整翻译与 cut-free 推导抬升证明。# 借由双极性翻译 stem:[t^{ + }, t^-]，忠实嵌入 \eqref{eq:2int-emb} 既在证明论上由 G3ip 的 cut-free 推导双向抬升证得，也在语义上对应 2Int 与 Int 的 Kripke 模型同构。为每个原子命题 stem:[p] 引入一对互异的新原子 stem:[p^{ + }, p^-]；stem:[\to] 与 stem:[\prec] 的条款已在正文 \eqref{eq:2int-emb-imp}–\eqref{eq:2int-emb-coimp} 中给出，其余原子、常量与格联结词的定义如下：
+
+[stem]
+++++
+\begin{aligned}
+t^+(p) &= p^+, & t^-(p) &= p^- \\
+t^+(\bot) &= \bot, \quad t^+(\top) = \top, & t^-(\bot) &= \top, \quad t^-(\top) = \bot \\
+t^+(A \land B) &= t^+(A) \land t^+(B), & t^-(A \land B) &= t^-(A) \lor t^-(B) \\
+t^+(A \lor B) &= t^+(A) \lor t^+(B), & t^-(A \lor B) &= t^-(A) \land t^-(B)
+\end{aligned}
+++++
+
+在语义上，2Int 的 Kripke 模型 stem:[(W, \le, v^{ + }, v^-)] 与新字母表上的 Int 模型 stem:[(W, \le, V)] 一一对应——只需令 stem:[w \in V(p^*) \iff p \in v^*(w)]——由结构归纳即得 stem:[w \Vdash^* A \iff w \Vdash t^*(A)]，这正是 <<sec-2int,2Int>> 正文由 Int 导出 SC2Int 各项元性质所依赖的模型对应关系。
+
+在证明论上，SC2Int 中的每一条规则经 stem:[t^{ + }, t^-] 翻译后都对应 G3ip 中的一条规则，例如 stem:[({\to}\textsc{-R}^-)] 和 stem:[({\prec}\textsc{-R}^{ + })] 译为 stem:[({\land}\textsc{-R})]，stem:[({\prec}\textsc{-R}^-)] 译为 stem:[({\to}\textsc{-R})]，stem:[({\land}\textsc{-L}^c)] 译为 stem:[({\lor}\textsc{-L})]，stem:[({\top}\textsc{-L}^c)] 译为 stem:[({\bot}\textsc{-L})]；对推导高度归纳即得 \eqref{eq:2int-emb} 的正向嵌入。反向则利用 G3ip 的切消除与子公式性质：从终端矢列 stem:[t^{ + }[\Gamma\],\, t^-[\Delta\] \vdash_{\mathrm{G3ip}} t^*(C)] 向上构造推导时，只需追踪每个译后公式出现来自 stem:[\Gamma]、stem:[\Delta] 还是右端结论以及它对应的原 2Int 公式；一旦固定这一来源标记，G3ip 每一步分解的主公式与规则就唯一确定对应的 SC2Int 规则，从而将整棵 cut-free 推导抬升回 SC2Int。需要注意，在去掉来源标记的普通多重集矢列意义下，这一抬升未必唯一：例如对 stem:[p \prec q;\, p \to q \vdash^{ + } p]，假设区的 stem:[p \prec q] 与反假设区的 stem:[p \to q] 分别译为相同的合取 stem:[p^{ + } \land q^-]，同一个 G3ip 推导可以抬升为应用 stem:[({\prec}\textsc{-L}^a)] 或应用 stem:[({\to}\textsc{-L}^c)] 的两个不同 SC2Int 推导。
+
+对于 <<sec-2int,2Int>> 正文提及的 DualInt 片段对应（stem:[\Gamma = \emptyset]、有限多重集 stem:[\Delta] 与 stem:[C] 不含 stem:[\to]），其语义等价可以由序反转直接补证：在上述模型同构中反转预序 stem:[\le] 并把 stem:[\Vdash^-] 视作 stem:[\nVdash]，原条件“stem:[\forall D \in \Delta.\, w \nVdash D] 蕴含 stem:[w \nVdash C]”取逆否后就是“stem:[w \Vdash C] 蕴含存在 stem:[D \in \Delta] 使 stem:[w \Vdash D]”，由此证明 stem:[\emptyset; \Delta \vdash_{\mathrm{2Int}}^- C] 与有限多结论对偶推演 stem:[C \vdash_{\mathrm{DualInt}} \Delta] 一致。
+====
