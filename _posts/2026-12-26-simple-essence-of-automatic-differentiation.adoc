@@ -1,0 +1,1119 @@
+= 自动微分的简洁本质：从线性映射到反向传播的范畴推导
+:revdate: 2026-12-26
+:figure-caption: 图
+:xrefstyle: short
+:page-tags: [automatic-differentiation, category-theory, functional-programming, haskell, backpropagation]
+:page-excerpt: 围绕 Conal Elliott 在 ICFP 2018 论文与演讲中的范畴推导主线，从导数的统一线性映射定义出发，通过求解 Cartesian 同态方程构造简单自动微分，借助编译到范畴与三个贯穿示例解析计算共享，再将线性态射参数化，以广义矩阵、continuation 范畴与向量空间对偶统一导出前向模式、反向模式与无矩阵反向传播。
+
+在机器学习和数值计算中，自动微分（automatic differentiation，简称 AD）通常以反向传播（backpropagation）的面貌出现。翻开相关教材或框架源码，读者很快会被计算图、记录运算轨迹的 tape、可变状态、网络层和层层嵌套的偏导数下标包围。这些复杂性大多来自历史包袱：反向模式早在二十世纪五六十年代就已提出，后来机器学习领域又重新发明了这套方法，演进路径偏重工程经验，缺少从清晰数学规范出发的代数推导。
+
+Conal Elliott 在 2018 年的微软研究院演讲与 ICFP 同名论文《The Simple Essence of Automatic Differentiation》cite:[elliott2018simple] 中，拆掉了这层历史外壳。他把问题拉回起点：导数究竟是什么？如果连导数的统一定义都含混不清，自动微分就不可能讲得干净透彻。把导数还原为线性映射，再把自动微分刻画为保持范畴结构的同态方程，整套算法无需借助计算图或可变状态，可以直接通过代数求解得到。
+
+== 导数的统一定义与组合性
+
+=== 从零散表示到线性映射
+
+按照传统微积分课程的顺序，导数随着维度升高不断改头换面，呈现出一组零散的概念：
+
+* **一元标量函数**（stem:[\mathbb{R} \to \mathbb{R}]）：函数在一点处的导数是一个数，衡量输出随输入变化的瞬时比率；
+* **标量到高维空间**（stem:[\mathbb{R} \to \mathbb{R}^m]）：导数变成一个向量；
+* **高维空间到标量**（stem:[\mathbb{R}^n \to \mathbb{R}]）：导数变成一个 covector（梯度行向量，即高维空间上的线性泛函）；
+* **高维空间到高维空间**（stem:[\mathbb{R}^n \to \mathbb{R}^m]）：导数变成由偏导数排成的 Jacobian 矩阵；
+* **高阶导数**：导数的导数继续升维，变成任意高阶的张量。
+
+其中，向量与 covector 尤其容易混淆。写成分量数组时，两者外观完全一样，都是长度为 stem:[n] 的一维数组，但数学含义截然相反：向量代表把标量扰动映入高维输出的映射，covector 代表把高维输入扰动映向标量输出的线性泛函。两者在坐标变换下的行为不同，与其他导数复合时的乘法规则（内积还是外积）也不同。数值软件如果不加区分地一律用普通一维数组表示，极易引发维度错配或静默计算错误。
+
+更麻烦的是，上述每一种表示都自带一套互不相同的链式法则：标量乘法、内积、外积、矩阵乘法、张量缩并。每换一种输入输出形状，就要切换一套公式。这样拼凑出来的体系既繁琐又不完整，既加重微积分学习者的负担，也让软件实现漏洞频出。
+
+消除这种分裂并不难。Michael Spivak 在 1965 年的经典著作《Calculus on Manifolds》cite:[spivak1965calculus] 中早已给出统一答案：函数在某点的导数是一个**线性映射**（linear map）。借用 Haskell 类型记号（`::` 读作“具有类型”，箭头右结合），求导算子 stem:[\mathcal{D}] 的类型写作：
+
+[stem]
+++++
+\mathcal{D} :: (a \to b) \to \bigl(a \to (a \multimap b)\bigr)
+++++
+
+这里 stem:[a \to b] 表示从 stem:[a] 到 stem:[b] 的一般函数，带圆圈的箭头 stem:[a \multimap b] 表示从向量空间（或更一般的模）stem:[a] 到 stem:[b] 的线性映射。按 Haskell 社区的习惯，无歧义时下文用小写字母 stem:[a] 同时表示定义域类型及其中的元素，具体含义由上下文区分。传入函数 stem:[f \mathrel{{:}{:}} a \to b] 和基点 stem:[a]，stem:[\mathcal{D}\, f\, a] 返回一个类型为 stem:[a \multimap b] 的线性映射，满足 Fréchet 导数的极限定义：
+
+++++
+\begin{equation}\label{eq:frechet}
+\lim_{\varepsilon \to 0} \frac{\|f(a + \varepsilon) - (f\, a + \mathcal{D}\, f\, a\, \varepsilon)\|}{\|\varepsilon\|} = 0
+\end{equation}
+++++
+
+这个定义背后的直觉很清楚：对输入 stem:[a] 施加微小扰动 stem:[\varepsilon]，比较函数真实输出 stem:[f(a + \varepsilon)] 与“在原值 stem:[f\, a] 基础上叠加线性扰动 stem:[\mathcal{D}\, f\, a\, \varepsilon]”的差值；只要误差相对 stem:[\|\varepsilon\|] 趋于零，线性映射 stem:[\mathcal{D}\, f\, a] 就是 stem:[f] 在 stem:[a] 处的导数。定义只依赖赋范向量空间结构，适用于任意有限维乃至无穷维空间（无穷维时要求线性映射连续）。高阶导数也不用引入新概念，只需把 stem:[\mathcal{D}] 再次作用到 stem:[\mathcal{D}\, f] 上，依然得到返回线性映射的函数。
+
+站在这个统一定义之上回看，前面列出的数、向量、covector、Jacobian 矩阵和高阶张量，全都是线性映射的具体表示：
+
+* 一元线性映射 stem:[\mathbb{R} \multimap \mathbb{R}] 必有形式 stem:[\varepsilon \mapsto u \cdot \varepsilon]，可用单个实数 stem:[u] 表示；
+* stem:[\mathbb{R} \multimap \mathbb{R}^m] 用列向量表示，stem:[\mathbb{R}^n \multimap \mathbb{R}] 用 covector（行向量）表示，两者类型不同，不再混淆；
+* stem:[\mathbb{R}^n \multimap \mathbb{R}^m] 用 stem:[m \times n] 的 Jacobian 矩阵表示。
+
+同样，各版本链式法则里形态各异的乘法（标量乘法、内积、外积、矩阵乘法），只是在不同表示下实现同一个运算：线性映射的复合。
+
+这里还有一个关键设计选择：为什么要把线性映射 stem:[a \multimap b] 保持为抽象类型，而不直接用矩阵实现？主要有两个原因：
+
+. **类型层面的维度安全**。传统线性代数库通常提供通用的矩阵乘法，要求左矩阵列数等于右矩阵行数，但主流类型系统一般不校验矩阵尺寸，维度错配只能拖到运行时暴露，向量与 covector 也容易混用。以抽象类型 stem:[a \multimap b] 刻画导数后，定义域与陪域直接进入类型签名，尺寸不兼容的复合根本无法通过类型检查。
+. **表示无关性与优化空间**。尽管矩阵几乎是工程界表示线性映射的默认方案，但在自动微分场景下，显式构造并相乘矩阵往往代价高昂。保持 stem:[a \multimap b] 抽象，就能在不改动求导主干算法的前提下，把底层替换为远比矩阵高效的非矩阵表示，这也是后续推导前向模式与反向模式的核心杠杆。
+
+=== 顺序复合、并行复合与组合性修复
+
+要把简单函数拼成复杂程序，光靠单一复合方式不够。我们至少需要两种基本复合算子。
+
+第一是**顺序复合**（sequential composition）。当前一个函数的输出类型与后一个函数的输入类型相匹配时，可以把两者串接起来：
+
+[stem]
+++++
+(\circ) :: (b \to c) \to (a \to b) \to (a \to c), \qquad (g \circ f)\, a = g\, (f\, a)
+++++
+
+顺序复合刻画数据依赖：stem:[g] 的输入依赖 stem:[f] 的输出。对顺序复合求导，就得到统一形式的广义**链式法则**：
+
+++++
+\begin{equation}\label{eq:chain-rule}
+\mathcal{D}\, (g \circ f)\, a = \mathcal{D}\, g\, (f\, a) \circ \mathcal{D}\, f\, a
+\end{equation}
+++++
+
+注意 \eqref{eq:chain-rule} 左右两端的 stem:[\circ] 作用在不同对象上：左端 stem:[g \circ f] 是普通函数（stem:[\to]）的复合；右端是线性映射（stem:[\multimap]）的复合，将 stem:[\mathcal{D}\, f\, a \mathrel{{:}{:}} a \multimap b] 与 stem:[\mathcal{D}\, g\, (f\, a) \mathrel{{:}{:}} b \multimap c] 复合为类型为 stem:[a \multimap c] 的线性映射。
+
+第二是**并行复合**（parallel composition），记作 fork（stem:[\mathbin{\triangle}]）。当两个函数共享同一输入类型 stem:[a] 时，可以把两者的输出配成二元组：
+
+[stem]
+++++
+(\mathbin{\triangle}) :: (a \to c) \to (a \to d) \to (a \to c \times d), \qquad (f \mathbin{\triangle} g)\, a = (f\, a,\, g\, a)
+++++
+
+注意，这里的“并行”指语义上没有数据依赖，而不是操作层面的多线程并行执行（没有数据依赖通常很适合并行调度，但那是实现层面的另一回事）。顺序复合表达数据依赖，并行复合则表达共享同一输入、彼此独立的两条计算路径。对 fork 求导，同样有一条干净的**分叉求导法则**：
+
+++++
+\begin{equation}\label{eq:fork-rule}
+\mathcal{D}\, (f \mathbin{\triangle} g)\, a = \mathcal{D}\, f\, a \mathbin{\triangle} \mathcal{D}\, g\, a
+\end{equation}
+++++
+
+等号右端的 stem:[\mathbin{\triangle}] 是线性映射上的 fork，将 stem:[f' \mathrel{{:}{:}} a \multimap c] 与 stem:[g' \mathrel{{:}{:}} a \multimap d] 组合成线性映射 stem:[\varepsilon \mapsto (f'\, \varepsilon,\, g'\, \varepsilon) \mathrel{{:}{:}} a \multimap (c \times d)]。因为积空间上的范数同时控制两个分量，只要 stem:[\mathcal{D}\, f\, a] 与 stem:[\mathcal{D}\, g\, a] 各自满足 \eqref{eq:frechet}，配对后的线性映射就自然满足 \eqref{eq:frechet}。
+
+许多介绍自动微分或符号微分的资料常说“自动微分的核心全在链式法则”，这种说法失之偏颇。链式法则只管顺序复合；并行复合（fork）处于同等基础的地位。没有 fork，连多输出函数或复用同一输入的基本表达式（例如 stem:[x \mapsto x \cdot x]）都无法由基本算子组合出来。传统教材往往借用临时变量名和偏导下标把并行复合揉散在式子里，将其显式抽成独立算子后，求导规则的结构立刻清晰许多。
+
+但是，如果要基于上述规则实现自动微分，还会马上碰到一个结构性障碍：求导算子 stem:[\mathcal{D}] 不具备**组合性**（compositionality）。所谓组合性，是指对复合对象 stem:[g \circ f] 施行某个操作时，结果应当仅由对 stem:[f] 和 stem:[g] 分别施行该操作的结果组合而成，不必再回头调用原始的 stem:[f] 或 stem:[g]。对照 \eqref{eq:chain-rule} 就能看出问题：即使手里已经有了 stem:[\mathcal{D}\, f] 和 stem:[\mathcal{D}\, g]，要算出 stem:[\mathcal{D}\, (g \circ f)\, a]，依然需要调用原函数 stem:[f] 来求基点 stem:[f\, a]（相比之下，\eqref{eq:fork-rule} 对 stem:[\mathcal{D}] 已经是组合的，障碍单单来自顺序复合）。
+
+修复方法很直接：别丢掉 stem:[f]。我们定义一个增强版求导算子 stem:[\hat{\mathcal{D}}]，在返回导数的同时把函数的**原值**（primal value）一并打包：
+
+[stem]
+++++
+\hat{\mathcal{D}} :: (a \to b) \to \bigl(a \to b \times (a \multimap b)\bigr), \qquad \hat{\mathcal{D}}\, f = f \mathbin{\triangle} \mathcal{D}\, f
+++++
+
+在点 stem:[a] 处展开，即 stem:[\hat{\mathcal{D}}\, f\, a = (f\, a,\, \mathcal{D}\, f\, a)]。这个看似微小的改动同时带来两项收益：
+
+. **恢复组合性**。输入 stem:[a] 经由 stem:[\hat{\mathcal{D}}\, f] 直接产出原值 stem:[b = f\, a] 与导数 stem:[\mathcal{D}\, f\, a]；接着只需把 stem:[b] 交给 stem:[\hat{\mathcal{D}}\, g]，就能得到最终原值 stem:[g\, b] 与外层导数 stem:[\mathcal{D}\, g\, b]，全程不再依赖裸函数 stem:[f] 或 stem:[g]。这正是所有自动微分系统都必须同步计算原值与导数的根本原因。
+. **共享公共计算**。stem:[f] 与 stem:[\mathcal{D}\, f] 往往共享大量中间子表达式；把两者合并到同一次求值里，导数分支就能直接复用原值路径已经算出的中间结果，省去重复计算。
+
+=== 线性函数的导数就是自身
+
+把导数统一理解为线性映射，还会直接得出一条简单性质：任何线性函数在任意点处的导数都是自身。
+
+这听起来或许有些反直觉，但回到导数的几何意义就很好理解。函数在某点处的一阶导数，给出的是该函数在这点附近的最佳局部线性逼近，就像曲线在切点处的切线，在切点精确吻合，离切点越远偏差越大（如果要更精确的局部逼近，就要借助二阶导数构造局部二次逼近）。如果一个函数本身就是线性的，自身就是全局精确的线性逼近，误差处处为零。
+
+用 \eqref{eq:frechet} 验证只需一行。设 stem:[f \mathrel{{:}{:}} a \multimap b] 是线性函数，则对任意 stem:[a, \varepsilon] 都有 stem:[f(a + \varepsilon) = f\, a + f\, \varepsilon]。取 stem:[\mathcal{D}\, f\, a = f]，代入 \eqref{eq:frechet} 分子得
+
+[stem]
+++++
+\|f(a + \varepsilon) - (f\, a + f\, \varepsilon)\| = \|0\| = 0
+++++
+
+极限始终为零，且结果 stem:[f] 与求导点 stem:[a] 无关。
+
+这条性质也能解释初等微积分里的常见说法。教科书说“stem:[x \mapsto x] 的导数是 stem:[1]”“stem:[x \mapsto 2x] 的导数是 stem:[2]”，这里的 stem:[1] 和 stem:[2] 不是裸标量，而是分别代表“乘以 stem:[1]”和“乘以 stem:[2]”的线性映射：前者正是恒等函数 stem:[\mathit{id}]，后者正是 stem:[x \mapsto 2x] 本身。同样，高维恒等映射的导数常写成单位矩阵，而单位矩阵不过是恒等线性映射 stem:[\mathit{id}] 的一种矩阵表示。
+
+除了恒等函数 stem:[\mathit{id}]，二元组投影 stem:[\mathit{fst}] 与 stem:[\mathit{snd}]、数值取反 stem:[\mathit{negate}] 以及加法 stem:[\mathit{add} \mathrel{{:}{:}} (a \times a) \to a] 都是线性函数（加法满足 stem:[(x_1 + x_2) + (y_1 + y_2) = (x_1 + y_1) + (x_2 + y_2)] 与 stem:[u(x + y) = u x + u y]），因此在每一点处的导数都是自身：
+
+[stem]
+++++
+\mathcal{D}\, \mathit{id}\, a = \mathit{id}, \qquad \mathcal{D}\, \mathit{fst}\, a = \mathit{fst}, \qquad \mathcal{D}\, \mathit{snd}\, a = \mathit{snd}
+++++
+
+更一般地，对任意线性函数 stem:[f]，增强求导算子满足
+
+[stem]
+++++
+\hat{\mathcal{D}}\, f\, a = (f\, a,\, f)
+++++
+
+走到这里，自动微分所需的数学零件已经备齐：所有线性函数、若干已知导数的非线性基本运算（如乘法、正弦、余弦），以及顺序与并行两种复合。下一步，就是把这些零件整理成抽象代数接口，再把可执行算法直接解出来。
+
+== 范畴接口与简单自动微分的代数求解
+
+=== 函数的抽象代数接口：Category 与 Cartesian
+
+前面反复出现的操作（恒等映射、顺序复合、左右投影和 fork）并不是自动微分专属，而是对应代数与范畴论中两个极为通用的基础接口。这里不需要预先掌握范畴论知识：只需把二元类型构造子 stem:[(\leadsto)] 理解成某种“类函数”（具有定义域和陪域的抽象映射），既可以是普通函数 stem:[(\to)]，也可以是线性映射 stem:[(\multimap)]，还可以是即将构造的可微函数类型。
+
+用 Haskell 的 **typeclass**（`class`）语法，这两个接口写作：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{class}\; \mathrm{Category}\; (\leadsto)\; \mathbf{where} \\
+&\quad \mathit{id} :: a \leadsto a \\
+&\quad (\circ) :: (b \leadsto c) \to (a \leadsto b) \to (a \leadsto c) \\[6pt]
+&\mathbf{class}\; \mathrm{Category}\; (\leadsto) \Rightarrow \mathrm{Cartesian}\; (\leadsto)\; \mathbf{where} \\
+&\quad \mathit{exl} :: (a \times b) \leadsto a \\
+&\quad \mathit{exr} :: (a \times b) \leadsto b \\
+&\quad (\mathbin{\triangle}) :: (a \leadsto c) \to (a \leadsto d) \to \bigl(a \leadsto (c \times d)\bigr)
+\end{aligned}
+++++
+
+其中 `Category` 封装了恒等映射与顺序复合，并要求满足两条代数定律：复合结合律 stem:[(h \circ g) \circ f = h \circ (g \circ f)]，以及左右单位律 stem:[\mathit{id} \circ f = f = f \circ \mathit{id}]。
+
+`Cartesian` 继承自 `Category`，在其上加入二元积（有序对）结构：stem:[\mathit{exl}]（extract left）和 stem:[\mathit{exr}]（extract right）把普通函数上的 stem:[\mathit{fst}] 与 stem:[\mathit{snd}] 推广到一般范畴，stem:[\mathbin{\triangle}] 则是前面引入的 fork。`Cartesian` 同样附带三条基本定律：投影消去律 stem:[\mathit{exl} \circ (f \mathbin{\triangle} g) = f] 与 stem:[\mathit{exr} \circ (f \mathbin{\triangle} g) = g]，以及唯一性定律 stem:[(\mathit{exl} \circ h) \mathbin{\triangle} (\mathit{exr} \circ h) = h]（由此可以推出 stem:[\mathit{exl} \mathbin{\triangle} \mathit{exr} = \mathit{id}]，以及分配律 stem:[(f \mathbin{\triangle} g) \circ h = (f \circ h) \mathbin{\triangle} (g \circ h)]）。
+
+在这两个结构性接口之外，实际数值计算还需要算术与初等函数接口，例如提供取反、加法与乘法的 `NumCat`，以及后续用于三角函数的接口。注意，普通函数 stem:[(\to)] 与线性映射 stem:[(\multimap)] 本身都是 `Category` 与 `Cartesian` 的合法实例；我们在 \eqref{eq:chain-rule} 和 \eqref{eq:fork-rule} 的右端已经用到了线性映射上的 stem:[\circ] 与 stem:[\mathbin{\triangle}]。
+
+=== 不可计算的规范与同态方程
+
+现在，我们用 Haskell 的 **newtype** 为“同时计算原值与线性导数的函数”套上一层零运行时开销的类型包装，记作可微函数类型 stem:[D\, a\, b]：
+
+[stem]
+++++
+\mathbf{newtype}\; D\, a\, b = D\, \bigl(a \to b \times (a \multimap b)\bigr)
+++++
+
+`newtype` 的作用是在类型层面把可微函数与底层的普通函数区分开来，使我们能够为 stem:[D] 单独编写 `Category`、`Cartesian` 和 `NumCat` 实例。按照 Haskell 惯例，这里用斜体 stem:[D] 同时指代类型构造子与值构造子；花体 stem:[\mathcal{D}] 始终表示数学求导算子，而带帽花体 stem:[\hat{\mathcal{D}}] 表示从普通函数到可微函数的**规范**（specification）：
+
+++++
+\begin{equation}\label{eq:dhat-spec}
+\hat{\mathcal{D}} :: (a \to b) \to D\, a\, b, \qquad \hat{\mathcal{D}}\, f = D\, (f \mathbin{\triangle} \mathcal{D}\, f)
+\end{equation}
+++++
+
+有一点必须明确：\eqref{eq:dhat-spec} 在一般情况下不可计算。就算给定一个任意的可计算函数，哪怕在数学上连续且处处可微，也不存在通用算法能够直接从黑盒函数算出导数。在可计算分析中，这是一个非平凡的经典结论。
+
+既然规范本身不可计算，怎么得到可执行的自动微分程序？Elliott 给出的策略是一个简洁的代数“求解游戏”（the game）：不去硬算黑盒的 stem:[\hat{\mathcal{D}}]，而是要求 stem:[\hat{\mathcal{D}}] 保持 `Category` 和 `Cartesian` 结构。用代数语言说，就是要求 stem:[\hat{\mathcal{D}}] 成为这两个接口上的同态（homomorphism）；用范畴论语言说，则是要求 stem:[\hat{\mathcal{D}}] 是一个 Cartesian functor。展开成公式，恰好是五条结构保持方程：
+
+++++
+\begin{equation}\label{eq:hom-laws}
+\begin{aligned}
+\hat{\mathcal{D}}\, \mathit{id} &= \mathit{id}_D, &
+\hat{\mathcal{D}}\, \mathit{exl} &= \mathit{exl}_D, \\
+\hat{\mathcal{D}}\, (g \circ f) &= \hat{\mathcal{D}}\, g \circ_D \hat{\mathcal{D}}\, f, &
+\hat{\mathcal{D}}\, \mathit{exr} &= \mathit{exr}_D, \\
+& &
+\hat{\mathcal{D}}\, (f \mathbin{\triangle} g) &= \hat{\mathcal{D}}\, f \mathbin{\triangle}_D \hat{\mathcal{D}}\, g
+\end{aligned}
+\end{equation}
+++++
+
+为了在接下来的推导中避免同名算子混淆，这里临时用下标约定消歧：无下标的 stem:[\mathit{id}]、stem:[\circ]、stem:[\mathit{exl}]、stem:[\mathit{exr}]、stem:[\mathbin{\triangle}] 表示普通函数 stem:[(\to)] 上的已知操作；下标 stem:[D] 表示定义在可微函数 stem:[D] 上、尚未求出的目标操作；下标 stem:[\multimap] 表示线性映射 stem:[(\multimap)] 上的操作。
+
+游戏规则就此定下：把 \eqref{eq:hom-laws} 视为关于右端五个未知操作（stem:[\mathit{id}_D]、stem:[\circ_D]、stem:[\mathit{exl}_D]、stem:[\mathit{exr}_D]、stem:[\mathbin{\triangle}_D]）的代数方程组，直接解出右端的可计算实现。只要解出的操作满足 \eqref{eq:hom-laws}，任何由这些操作组合而成的程序，其运行结果都必然严格等于不可计算的数学规范 \eqref{eq:dhat-spec}。正确性在推导完成的瞬间就已经确立，无需事后补证。
+
+=== 逐步求解与完整实现
+
+下面逐一解出 \eqref{eq:hom-laws} 以及 `NumCat` 中各算子的实现。在当前这个简单自动微分版本里，我们暂且把线性映射 stem:[a \multimap b] 直接看作“恰好满足线性条件的函数”，因此线性函数 stem:[f] 既可以对输入求值得到 stem:[f\, a]，也能直接作为线性映射放入结果二元组的第二分量。
+
+**第一步：求解线性操作**（stem:[\mathit{id}_D]、stem:[\mathit{exl}_D]、stem:[\mathit{exr}_D]）。对任意线性函数 stem:[f]，利用线性函数自身即为导数的性质展开规范 \eqref{eq:dhat-spec}：
+
+[stem]
+++++
+\hat{\mathcal{D}}\, f = D\, (f \mathbin{\triangle} \mathcal{D}\, f) = D\, \bigl(\lambda a \to (f\, a,\, \mathcal{D}\, f\, a)\bigr) = D\, \bigl(\lambda a \to (f\, a,\, f)\bigr)
+++++
+
+写成无点形式等价于 stem:[D\, (f \mathbin{\triangle} \mathit{const}\, f)]，其中 stem:[\mathit{const}\, f\, a = f]。抽出这一公共模式，定义辅助构造子：
+
+[stem]
+++++
+\mathit{linearD}\, f = D\, \bigl(\lambda a \to (f\, a,\, f)\bigr)
+++++
+
+由于 stem:[\mathit{id}]、stem:[\mathit{exl}] 与 stem:[\mathit{exr}] 全是线性函数，\eqref{eq:hom-laws} 中对应的三条方程立刻解得：
+
+[stem]
+++++
+\mathit{id}_D = \mathit{linearD}\; \mathit{id}, \qquad \mathit{exl}_D = \mathit{linearD}\; \mathit{exl}, \qquad \mathit{exr}_D = \mathit{linearD}\; \mathit{exr}
+++++
+
+**第二步：求解顺序复合**（stem:[\circ_D]）。从方程 stem:[\hat{\mathcal{D}}\, (g \circ f) = \hat{\mathcal{D}}\, g \circ_D \hat{\mathcal{D}}\, f] 的左端出发，依次按规范 \eqref{eq:dhat-spec}、fork 的定义以及链式法则 \eqref{eq:chain-rule} 展开：
+
+[stem]
+++++
+\begin{aligned}
+\hat{\mathcal{D}}\, (g \circ f)
+&= D\, \bigl((g \circ f) \mathbin{\triangle} \mathcal{D}\, (g \circ f)\bigr) \\
+&= D\, \Bigl(\lambda a \to \bigl(g\, (f\, a),\; \mathcal{D}\, g\, (f\, a) \circ_{\multimap} \mathcal{D}\, f\, a\bigr)\Bigr) \\
+&= D\, \Bigl(\lambda a \to \mathbf{let}\; \bigl\{(b, f') = (f \mathbin{\triangle} \mathcal{D}\, f)\, a;\; (c, g') = (g \mathbin{\triangle} \mathcal{D}\, g)\, b\bigr\}\; \mathbf{in}\; (c,\, g' \circ_{\multimap} f')\Bigr)
+\end{aligned}
+++++
+
+最后一行引入局部变量绑定后，可以把两个内部调用直接对应到规范上：stem:[f \mathbin{\triangle} \mathcal{D}\, f] 正是 stem:[\hat{\mathcal{D}}\, f] 拆去外层构造子 stem:[D] 后的内部函数，stem:[g \mathbin{\triangle} \mathcal{D}\, g] 则是 stem:[\hat{\mathcal{D}}\, g] 的内部函数。为了避免与原始函数 stem:[f, g] 重名，将这两者分别抽象为参数 stem:[f_{\mathrm{d}} \mathrel{{:}{:}} a \to b \times (a \multimap b)] 与 stem:[g_{\mathrm{d}} \mathrel{{:}{:}} b \to c \times (b \multimap c)]，即可直接读出满足方程的充分解：
+
+[stem]
+++++
+D\, g_{\mathrm{d}} \circ_D D\, f_{\mathrm{d}}
+= D\, \Bigl(\lambda a \to \mathbf{let}\; \bigl\{(b, f') = f_{\mathrm{d}}\, a;\; (c, g') = g_{\mathrm{d}}\, b\bigr\}\; \mathbf{in}\; (c,\, g' \circ_{\multimap} f')\Bigr)
+++++
+
+反向检验也很直接：将 stem:[f_{\mathrm{d}} = f \mathbin{\triangle} \mathcal{D}\, f] 与 stem:[g_{\mathrm{d}} = g \mathbin{\triangle} \mathcal{D}\, g] 代回上式，恰好还原 stem:[\hat{\mathcal{D}}\, (g \circ f)]。
+
+**第三步：求解并行复合**（stem:[\mathbin{\triangle}_D]）。同理，从方程 stem:[\hat{\mathcal{D}}\, (f \mathbin{\triangle} g) = \hat{\mathcal{D}}\, f \mathbin{\triangle}_D \hat{\mathcal{D}}\, g] 的左端出发，应用规范 \eqref{eq:dhat-spec} 与分叉求导法则 \eqref{eq:fork-rule}：
+
+[stem]
+++++
+\begin{aligned}
+\hat{\mathcal{D}}\, (f \mathbin{\triangle} g)
+&= D\, \bigl((f \mathbin{\triangle} g) \mathbin{\triangle} \mathcal{D}\, (f \mathbin{\triangle} g)\bigr) \\
+&= D\, \Bigl(\lambda a \to \bigl((f\, a,\, g\, a),\; \mathcal{D}\, f\, a \mathbin{\triangle}_{\multimap} \mathcal{D}\, g\, a\bigr)\Bigr) \\
+&= D\, \Bigl(\lambda a \to \mathbf{let}\; \bigl\{(b, f') = (f \mathbin{\triangle} \mathcal{D}\, f)\, a;\; (c, g') = (g \mathbin{\triangle} \mathcal{D}\, g)\, a\bigr\}\; \mathbf{in}\; \bigl((b, c),\, f' \mathbin{\triangle}_{\multimap} g'\bigr)\Bigr)
+\end{aligned}
+++++
+
+同样将内部的 stem:[f \mathbin{\triangle} \mathcal{D}\, f] 与 stem:[g \mathbin{\triangle} \mathcal{D}\, g] 抽象为 stem:[f_{\mathrm{d}}] 与 stem:[g_{\mathrm{d}}]，解得：
+
+[stem]
+++++
+D\, f_{\mathrm{d}} \mathbin{\triangle}_D D\, g_{\mathrm{d}}
+= D\, \Bigl(\lambda a \to \mathbf{let}\; \bigl\{(b, f') = f_{\mathrm{d}}\, a;\; (c, g') = g_{\mathrm{d}}\, a\bigr\}\; \mathbf{in}\; \bigl((b, c),\, f' \mathbin{\triangle}_{\multimap} g'\bigr)\Bigr)
+++++
+
+对比顺序复合与并行复合的代码实现可以看到，后者中 stem:[f_{\mathrm{d}}\, a] 与 stem:[g_{\mathrm{d}}\, a] 之间没有任何数据依赖，各自独立算出原值与导数，再把原值配对、把导数用线性映射上的 fork（stem:[\mathbin{\triangle}_{\multimap}]）合并。
+
+**第四步：数值基本算子**（`NumCat D`）。设数值接口 `NumCat` 包含取反 stem:[\mathit{negate} \mathrel{{:}{:}} s \leadsto s]、加法 stem:[\mathit{add} \mathrel{{:}{:}} (s \times s) \leadsto s] 与乘法 stem:[\mathit{mul} \mathrel{{:}{:}} (s \times s) \leadsto s]（其中 stem:[s] 为支持可交换乘法的数值类型）。同样要求 stem:[\hat{\mathcal{D}}] 保持 `NumCat` 结构：
+
+* stem:[\mathit{negate}] 与 stem:[\mathit{add}] 都是线性函数，直接复用 `linearD` 即可得到 stem:[\mathit{negate}_D = \mathit{linearD}\; \mathit{negate}] 与 stem:[\mathit{add}_D = \mathit{linearD}\; \mathit{add}]。
+* 乘法 stem:[\mathit{mul}(x, y) = x \cdot y] 不是线性的，而是双线性（bilinear）的。在基点 stem:[(x, y)] 处施加微小扰动 stem:[(\mathit{dx}, \mathit{dy})]，展开得
++
+[stem]
+++++
+\mathit{mul}(x + \mathit{dx},\, y + \mathit{dy}) = (x + \mathit{dx})(y + \mathit{dy}) = x \cdot y + (y \cdot \mathit{dx} + x \cdot \mathit{dy}) + \mathit{dx} \cdot \mathit{dy}
+++++
++
+高阶余项 stem:[\mathit{dx} \cdot \mathit{dy}] 相对 stem:[\|(\mathit{dx}, \mathit{dy})\|] 趋于零，而固定 stem:[(x, y)] 后，映射 stem:[(\mathit{dx}, \mathit{dy}) \mapsto y \cdot \mathit{dx} + x \cdot \mathit{dy}] 关于扰动 stem:[(\mathit{dx}, \mathit{dy})] 是线性的。因此乘法在点 stem:[(x, y)] 处的导数正是双线性形式的 Leibniz 乘积法则：
++
+[stem]
+++++
+\mathit{mul}_D = D\, \bigl(\mathit{mul} \mathbin{\triangle} (\lambda (x, y) \to \lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy})\bigr)
+++++
+
+去掉上述推导中的临时下标（各同名算子所属范畴由类型上下文自动决定），即可汇总出简单自动微分的完整实现，对应原演讲幻灯片第 9 页 cite:[elliott2018simple]。为与原演讲保持一致，下方 `Category D` 与 `Cartesian D` 的模式匹配中将打包后的内部函数简记为 stem:[f, g]：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{newtype}\; D\, a\, b = D\, \bigl(a \to b \times (a \multimap b)\bigr) \\[4pt]
+&\mathit{linearD}\, f = D\, \bigl(\lambda a \to (f\, a,\, f)\bigr) \\[6pt]
+&\mathbf{instance}\; \mathrm{Category}\; D\; \mathbf{where} \\
+&\quad \mathit{id} = \mathit{linearD}\; \mathit{id} \\
+&\quad D\, g \circ D\, f = D\, \bigl(\lambda a \to \mathbf{let}\; \{(b, f') = f\, a;\; (c, g') = g\, b\}\; \mathbf{in}\; (c,\, g' \circ f')\bigr) \\[6pt]
+&\mathbf{instance}\; \mathrm{Cartesian}\; D\; \mathbf{where} \\
+&\quad \mathit{exl} = \mathit{linearD}\; \mathit{exl} \\
+&\quad \mathit{exr} = \mathit{linearD}\; \mathit{exr} \\
+&\quad D\, f \mathbin{\triangle} D\, g = D\, \bigl(\lambda a \to \mathbf{let}\; \{(b, f') = f\, a;\; (c, g') = g\, a\}\; \mathbf{in}\; ((b, c),\, f' \mathbin{\triangle} g')\bigr) \\[6pt]
+&\mathbf{instance}\; \mathrm{NumCat}\; D\; \mathbf{where} \\
+&\quad \mathit{negate} = \mathit{linearD}\; \mathit{negate} \\
+&\quad \mathit{add} = \mathit{linearD}\; \mathit{add} \\
+&\quad \mathit{mul} = D\, \bigl(\mathit{mul} \mathbin{\triangle} (\lambda (x, y) \to \lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy})\bigr)
+\end{aligned}
+++++
+
+**注（勘误）**：原演讲幻灯片第 9 页 cite:[elliott2018simple] 将 `linearD` 误印为 stem:[\mathit{linearD}\, f = D\, (\lambda a \to (f\, a,\, a))]（演讲者在口述该页时也随之念错，紧接着又口头说明了等价的无点写法 stem:[f \mathbin{\triangle} \mathit{const}\, f]）。该笔误在第 15 页已修正为 stem:[\mathit{linearD}\, f = D\, (\lambda a \to (f\, a,\, f))]，与第 6 页线性函数求导公式一致。
+
+最后留心一个细节：在上面 `mul` 的实现里，我们把点 stem:[(x, y)] 处的导数直接写成了一个匿名函数 stem:[\lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy}]，即暂时把线性映射实现为“恰好是线性的普通函数”。正如前文所说，这种实现足够简洁且严格正确，但线性映射完全不必局限于普通函数或矩阵表示；后文在分析计算复杂度时，会通过更换 stem:[a \multimap b] 的表示引出参数化自动微分与反向模式。
+
+=== 两点延伸观察：参数多态性与微积分教学的解耦
+
+整套推导完成后，原演讲问答中还有两点延伸观察，分别涉及这套构造的类型论背景与微积分知识的组织方式。
+
+第一是**参数多态性与 free theorem**。回看上面的求解过程，从五条同态方程出发推导 `Category D` 与 `Cartesian D` 时几乎没有设计自由度，仿佛仅凭类型签名就已经把实现唯一锁死。在具备参数多态的强类型函数式语言里，人们很自然会联想到 parametricity 及其推论 free theorem：无需检视函数体，单从多态类型就能免费推导出函数必定满足的代数性质。
+
+不过，这里的推导不能直接套用经典的 free theorem。经典 parametricity 要求类型构造对任意类型一致适用，而线性映射类型 stem:[a \multimap b]（常称 lollipop）并不是完全参数多态的，因为定义域 stem:[a] 与陪域 stem:[b] 必须具备向量空间（或更一般的模）结构。带有代数约束的类型有时依然能导出受限版本的 free theorem，但自动微分的范畴推导本身能否整体归结为某条 free theorem，Elliott 在回答听众提问时坦言并不知道答案；而整套构造流露出的强烈必然感，或许正暗示背后藏着比现有框架更简洁的类型论解释。
+
+第二是**基本算子导数与链式法则的解耦**。在演讲末尾的问答中，有听众追问：“`mul` 的 Leibniz 法则是从 `Category` 或 `Cartesian` 的哪条公理推出来的？”答案是哪条都不是，因为乘法求导属于独立的数值接口 `NumCat`。这一问恰恰点破了传统微积分教学（以及后来沿袭这一习惯的符号微分与自动微分教材）里一个根深蒂固的混杂：教科书习惯把链式法则硬编码进每一条基本求导规则。
+
+举两个熟悉的例子：微积分课本往往不写“stem:[\sin] 的导数是 stem:[\cos]”，而写成 stem:[(\sin u)' = \cos u \cdot u']（或微分形式 stem:[\mathrm{d}(\sin u) = \cos u\, \mathrm{d}u]）；同样，乘积法则往往直接写作复合形式 stem:[(u \cdot v)' = u' \cdot v + u \cdot v']。表面上看这些是彼此独立的基本规则，每条都把“原语自身的导数”和“链式法则”捆绑在了一起。
+
+范畴接口把这两层职责彻底分开：`NumCat`（以及三角函数等接口）只负责刻画各个原语自身的局部线性映射，不牵扯任何复合；顺序复合与并行复合的求导法则则一次性沉淀在 `Category` 与 `Cartesian` 之中。只要把这两层拼装起来，教科书里的复合乘积法则就会直接导出。例如，对任意 stem:[u, v \mathrel{{:}{:}} c \to \mathbb{R}]，将逐点乘积函数写成 stem:[\mathit{mul} \circ (u \mathbin{\triangle} v) \mathrel{{:}{:}} c \to \mathbb{R}]，依次套用 \eqref{eq:chain-rule} 与 \eqref{eq:fork-rule}，在点 stem:[x \mathrel{{:}{:}} c] 处作用于扰动 stem:[\mathit{dx} \mathrel{{:}{:}} c]：
+
+[stem]
+++++
+\begin{aligned}
+\mathcal{D}\, \bigl(\mathit{mul} \circ (u \mathbin{\triangle} v)\bigr)\, x\, \mathit{dx}
+&= \Bigl(\mathcal{D}\, \mathit{mul}\, (u\, x,\, v\, x) \circ \bigl(\mathcal{D}\, u\, x \mathbin{\triangle} \mathcal{D}\, v\, x\bigr)\Bigr)\, \mathit{dx} \\
+&= \mathcal{D}\, \mathit{mul}\, (u\, x,\, v\, x)\, \bigl(\mathcal{D}\, u\, x\, \mathit{dx},\; \mathcal{D}\, v\, x\, \mathit{dx}\bigr) \\
+&= v\, x \cdot (\mathcal{D}\, u\, x\, \mathit{dx}) + u\, x \cdot (\mathcal{D}\, v\, x\, \mathit{dx})
+\end{aligned}
+++++
+
+取 stem:[c = \mathbb{R}] 与单位扰动 stem:[\mathit{dx} = 1]，就有 stem:[\mathcal{D}\, u\, x\, 1 = u'(x)] 与 stem:[\mathcal{D}\, v\, x\, 1 = v'(x)]，上式正好还原 stem:[v(x)\, u'(x) + u(x)\, v'(x)]。同理，stem:[(\sin \circ u)'] 也无需另立规则，直接由 stem:[\sin] 的导数与 `Category` 的复合法则推出。
+
+== 编译到范畴、示例演练与对传统 AD 叙事的反思
+
+上一节构建的 `D` 范畴可以直接对范畴组合子表达式求导，但程序员日常编写的是具名函数式程序。借助类型化 stem:[\lambda]-演算与范畴论的等价关系，编译器可以把普通 Haskell 代码自动翻译到范畴语言，再交由 `D` 或其他范畴解释。
+
+=== 三个贯穿示例与范畴翻译
+
+为了覆盖定义域和陪域在不同维度下的组合情形，Elliott 选用三个简短的 Haskell 函数作为贯穿示例 cite:[elliott2018simple]：
+
+[source,haskell]
+----
+sqr :: Num a => a -> a
+sqr a = a * a
+
+magSqr :: Num a => (a, a) -> a
+magSqr (a, b) = sqr a + sqr b
+
+cosSinProd :: Floating a => (a, a) -> (a, a)
+cosSinProd (x, y) = (cos z, sin z) where z = x * y
+----
+
+对不熟悉 Haskell 语法的读者有两点说明：第一，类型签名里的 `a` 是类型变量，函数定义里的 `a` 是值参数，在 Haskell 中习惯复用同一字母；类型约束 `Num a` 涵盖整数、浮点数、复数等数值类型，直觉上可先将 `a` 视作实数 stem:[\mathbb{R}]。第二，Haskell 用二元组 `(a, a)` 表示积类型 stem:[a \times a]。这三个函数恰好覆盖标量与非标量的三种组合：
+
+* `sqr`（stem:[a \to a]）：标量到标量，计算平方；
+* `magSqr`（stem:[a \times a \to a]）：非标量到标量，计算二维向量的模长平方 stem:[a^2 + b^2]；
+* `cosSinProd`（stem:[a \times a \to a \times a]）：非标量到非标量，先算乘积 stem:[z = x \cdot y]，再同时返回 stem:[(\cos z, \sin z)]。
+
+要把这类普通程序送入上一节的 `D` 范畴，依靠的不是面向 AD 的专门技巧，而是数学基础中一条更深的脉络：范畴论、逻辑（不只是某一种逻辑，而是一整类逻辑）与计算之间的 **Curry–Howard–Lambek 对应**。在 C#、Java 或 JavaScript 等主流命令式语言（尤其是缺少静态类型的动态语言）里，这一联系虽然同样隐含在底层，却为可变状态、副作用和语言噪声重重遮蔽。纯函数式语言在计算表达力上并不高于命令式或面向对象语言，但还原到简洁严格的类型化 stem:[\lambda]-演算后，计算与范畴论的对应关系便直接显现出来。Haskell 的核心正是带语法糖的类型化 stem:[\lambda]-演算，编译器 GHC 在内部会将源程序脱糖为一种极小的类型化 stem:[\lambda]-演算中间表示，称为 GHC Core。
+
+Joachim Lambek 在 1980 年证明了一项经典结果 cite:[lambek1980cartesian]：类型化 stem:[\lambda]-演算并不只有“可计算函数”这一种解释；任何满足相应代数律的 **Cartesian Closed Category**（CCC）都是类型化 stem:[\lambda]-演算的合法模型。CCC 的三个词分别对应三组接口：
+
+* **Category** 提供恒等态射 `id` 与顺序复合 stem:[\circ]；
+* **Cartesian** 提供左右投影 `exl`、`exr` 与并行复合（fork）stem:[\mathbin{\triangle}]；
+* **Closed** 提供一等函数（即函数空间、柯里化与函数应用）。
+
+更重要的是，Lambek 的等价性是构造性的：任意类型化 stem:[\lambda]-演算表达式都可以自动翻译到这套范畴词汇中。将上述三个 Haskell 函数翻译为范畴表达式后，得到如下结果（复合 stem:[\circ] 从右向左执行，且优先级高于 stem:[\mathbin{\triangle}]）：
+
+[stem]
+++++
+\begin{aligned}
+\mathit{sqr} &= \mathit{mul} \circ (\mathit{id} \mathbin{\triangle} \mathit{id}) \\
+\mathit{magSqr} &= \mathit{add} \circ \bigl(\mathit{mul} \circ (\mathit{exl} \mathbin{\triangle} \mathit{exl}) \mathbin{\triangle} \mathit{mul} \circ (\mathit{exr} \mathbin{\triangle} \mathit{exr})\bigr) \\
+\mathit{cosSinProd} &= (\cos \mathbin{\triangle} \sin) \circ \mathit{mul}
+\end{aligned}
+++++
+
+逐条核对即可确认三者与原 Haskell 定义语义一致：在 `sqr` 中，stem:[\mathit{id} \mathbin{\triangle} \mathit{id}] 将单个输入 stem:[a] 复制为二元组 stem:[(a, a)]，再交由 stem:[\mathit{mul}] 相乘；在 `magSqr` 中，stem:[\mathit{exl} \mathbin{\triangle} \mathit{exl}] 两次取出第一分量并相乘得到 stem:[a^2]，另一侧 stem:[\mathit{exr} \mathbin{\triangle} \mathit{exr}] 并行算出 stem:[b^2]，最后经由 stem:[\mathit{add}] 相加；`cosSinProd` 的翻译尤为紧凑，先用 stem:[\mathit{mul}] 算出乘积 stem:[z = x \cdot y]，再将结果并行送入 stem:[\cos \mathbin{\triangle} \sin]，原代码中 `where z = x * y` 的中间变量共享直接化为一次顺序复合与一次并行复合。
+
+上面 `magSqr` 的翻译把 `sqr` 内联展开了。这并不是范畴翻译在理论上必须破坏模块化边界，只是当时编译器插件实现上的局限 cite:[elliott2018simple]。从原理上说，`magSqr` 完全可以保留对 `sqr` 的模块化调用，写作
+
+[stem]
+++++
+\mathit{magSqr} = \mathit{add} \circ (\mathit{sqr} \circ \mathit{exl} \mathbin{\triangle} \mathit{sqr} \circ \mathit{exr})
+++++
+
+这一模块化版本更短，也直接体现了结构复用。
+
+=== 编译器插件、重写规则与多种范畴解释
+
+对比 Haskell 源码与范畴表达式，两者各自的优势十分清晰：无点风格的范畴表达式对人类极不友好，手写和维护都很困难；但对编译器和数学推导而言，范畴组合子剥离了变量绑定与作用域细节，非常便于代数化简与变换。
+
+因此，合理的分工是让程序员照常编写 Haskell，再由 GHC 插件自动完成编译到范畴（compiling to categories）的转换 cite:[elliott2017compiling]：插件拦截 GHC Core，将其自动改写为范畴语言，再按需实例化到目标范畴。这一架构还有一项附带收益：写在 Haskell 重写规则子语言中的范畴代数 **rewrite rules**（例如结合律、单位律以及投影与 fork 的消去律）对所有合法的 `Category` 和 `Cartesian` 实例普遍成立。只需编写一套范畴级优化规则，所有范畴解释就能一并受益，可微函数范畴 `D` 也不例外。
+
+于是，同一段 Haskell 代码经插件翻译为范畴表达式后，可以无缝实例化为多种截然不同的语义解释：
+
+* **普通可计算函数（stem:[(\to)]）**：程序员默认使用的运行语义，直接求值；
+* **语法美化打印范畴**：将 stem:[\circ]、stem:[\mathbin{\triangle}]、`mul`、`add` 等解释为语法树构造子并排版输出，前文展示的范畴公式正是由这一解释自动生成；
+* **计算图构造范畴**：把组合子解释为节点与连线的构造操作，用来渲染数据流可视化图（例如把 `magSqr` 中的两个并行乘法分支与随后的加法画成电路图）；
+* **可微函数范畴（`D`）**：按上一节的实例定义求导，得到同时计算原值与导数线性映射的新函数。
+
+这套“编译到范畴”的技术最初并非为了 AD 而设计，而是源于一个具体的硬件编译需求 cite:[elliott2017compiling,elliott2018simple]。早年 Elliott 曾在硬件公司 Tabula 工作，负责为 Steve Teig 设计的动态可重构 FPGA 开发编程方案。在芯片设计中，电子在导线上的传输占据大部分延迟与功耗，三维电路的互连路径远短于二维电路，但物理制造三维 FPGA 极其困难。Steve Teig 借鉴 Minkowski 时空几何的思路，用时间维度替代第三个空间维度：设计出以 2 GHz 频率运行的动态可重构芯片，每秒重构二十亿次，以时间换空间，称为 **Spacetime** 架构。
+
+面对需要同时执行数百万个操作的大规模并行硬件，任何命令式语言自带的顺序执行假设都会成为障碍，而纯函数式语言天生不含顺序偏置。Elliott 意识到，硬件电路完全可以用范畴语言来刻画（stem:[\circ] 对应串联布线，stem:[\mathbin{\triangle}] 对应扇出与并联）；结合 Lambek 的 1980 年定理 cite:[lambek1980cartesian]，就能用 GHC 插件将 GHC Core 自动翻译到范畴语言，实例化到大规模并行电路范畴，进而渲染电路图并生成 Verilog 代码。此后，结合过去研究 AD 的经验，他发现将同一套编译框架实例化到可微函数范畴 `D`，就能以远低于传统方法的复杂度表达自动微分。
+
+=== 示例求导演练与计算共享
+
+下面直接用上一节构造的 `D` 范畴实例（结合三角函数原语的导数）解释三个贯穿示例，观察求导结果的结构与计算共享。
+
+==== 例 1：`sqr`（标量到标量）
+
+回忆 stem:[\mathit{sqr} = \mathit{mul} \circ (\mathit{id} \mathbin{\triangle} \mathit{id})]。按 `D` 范畴的实例定义逐步展开：
+
+. `id` 是线性映射，所以 stem:[\hat{\mathcal{D}}\,\mathit{id}\; a = (a,\, \mathit{id})]。经过并行复合 stem:[\mathit{id} \mathbin{\triangle} \mathit{id}] 后，输入 stem:[a] 对应原值 stem:[(a, a)] 与导数线性映射 stem:[\mathit{da} \mapsto (\mathit{da}, \mathit{da})]。
+. 接着送入 `mul`（导数为双线性乘积法则 stem:[(\mathit{du}, \mathit{dv}) \mapsto v \cdot \mathit{du} + u \cdot \mathit{dv}]），在点 stem:[(a, a)] 处给出原值 stem:[a \cdot a = a^2] 与导数线性映射 stem:[(\mathit{du}, \mathit{dv}) \mapsto a \cdot \mathit{du} + a \cdot \mathit{dv}]。
+. 按 `D` 的顺序复合规则将两个线性映射复合，得到整体结果：
+
+[stem]
+++++
+\hat{\mathcal{D}}\,\mathit{sqr}\; a = \bigl(a^2,\; \lambda\,\mathit{da} \to a \cdot \mathit{da} + a \cdot \mathit{da}\bigr)
+++++
+
+这个最简例子有两个细节值得留意。第一，在编译器生成的线性映射内部，公共子表达式 stem:[a \cdot \mathit{da}] 只计算一次，再与自身相加得到 stem:[2a \cdot \mathit{da}]。第二，也是概念上最容易混淆的一点：stem:[a^2] 在点 stem:[a] 处的导数不是标量数值 stem:[2a]，而是把输入扰动 stem:[\mathit{da}] 映为 stem:[2a \cdot \mathit{da}] 的线性映射（以闭包形式捕获外层输入的 stem:[a]）。微积分课上常说“stem:[a^2] 的导数是 stem:[2a]”，不过是“乘以 stem:[2a] 这一线性映射”的简略说法。
+
+==== 例 2：`magSqr`（非标量到标量）
+
+对于 stem:[\mathit{magSqr} = \mathit{add} \circ (\mathit{mul} \circ (\mathit{exl} \mathbin{\triangle} \mathit{exl}) \mathbin{\triangle} \mathit{mul} \circ (\mathit{exr} \mathbin{\triangle} \mathit{exr}))]，在输入 stem:[(a, b)] 处分别解释左右两支：
+
+* 左支 stem:[\mathit{mul} \circ (\mathit{exl} \mathbin{\triangle} \mathit{exl})] 计算原值 stem:[a^2] 与线性映射 stem:[(\mathit{da}, \mathit{db}) \mapsto a \cdot \mathit{da} + a \cdot \mathit{da}]；
+* 右支 stem:[\mathit{mul} \circ (\mathit{exr} \mathbin{\triangle} \mathit{exr})] 并行计算原值 stem:[b^2] 与线性映射 stem:[(\mathit{da}, \mathit{db}) \mapsto b \cdot \mathit{db} + b \cdot \mathit{db}]。
+
+由于 `add` 本身是线性映射（stem:[\hat{\mathcal{D}}\,\mathit{add}\; (x, y) = (x + y,\, \mathit{add})]），与两支的并行复合结果复合后，原值分量相加，两个导数线性映射的输出同样相加：
+
+[stem]
+++++
+\hat{\mathcal{D}}\,\mathit{magSqr}\; (a, b) = \bigl(a^2 + b^2,\; \lambda\,(\mathit{da}, \mathit{db}) \to (a \cdot \mathit{da} + a \cdot \mathit{da}) + (b \cdot \mathit{db} + b \cdot \mathit{db})\bigr)
+++++
+
+化简后，导数正是线性映射 stem:[(\mathit{da}, \mathit{db}) \mapsto 2a \cdot \mathit{da} + 2b \cdot \mathit{db}]。回头看前两个示例，整个过程没有隐含技巧：只要给出基本原语的导数，再按顺序复合（stem:[\circ]）与并行复合（stem:[\mathbin{\triangle}]）两条规则结构化组合，自动微分就完成了。这与许多机器学习文献中对反向传播的繁复描述形成了鲜明反差。
+
+==== 例 3：`cosSinProd`（非标量到非标量）与计算共享
+
+演练 `cosSinProd` 之前，先补上余弦和正弦两个原语在 `D` 范畴中的定义：
+
+[stem]
+++++
+\hat{\mathcal{D}}\,\cos\; z = \bigl(\cos z,\; \lambda\,\mathit{dz} \to -(\sin z \cdot \mathit{dz})\bigr), \qquad
+\hat{\mathcal{D}}\,\sin\; z = \bigl(\sin z,\; \lambda\,\mathit{dz} \to \cos z \cdot \mathit{dz}\bigr)
+++++
+
+回忆 stem:[\mathit{cosSinProd} = (\cos \mathbin{\triangle} \sin) \circ \mathit{mul}]。按 `D` 的顺序复合与并行复合规则在输入 stem:[(x, y)] 处展开：
+
+. 先执行 `mul`，算出原值乘积 stem:[z = x \cdot y]，以及导数线性映射 stem:[f'(\mathit{dx}, \mathit{dy}) = y \cdot \mathit{dx} + x \cdot \mathit{dy}]（即中间变量 stem:[z] 的扰动 stem:[\mathit{dz}]）。
+. 再将同一个 stem:[z] 传入 stem:[\cos \mathbin{\triangle} \sin]，得到原值输出对 stem:[(c, s) = (\cos z, \sin z)]，以及导数线性映射 stem:[g'(\mathit{dz}) = (-(\sin z \cdot \mathit{dz}),\, \cos z \cdot \mathit{dz})]。
+. 将 stem:[g'] 与 stem:[f'] 复合，并由编译器合并公共子表达式后，完整求导结果写为：
+
+[stem]
+++++
+\begin{aligned}
+\hat{\mathcal{D}}\,\mathit{cosSinProd}\; (x, y) =\;
+&\mathbf{let}\; z = x \cdot y;\; c = \cos z;\; s = \sin z \\
+&\mathbf{in}\; \bigl((c, s),\; \lambda\,(\mathit{dx}, \mathit{dy}) \to \mathbf{let}\; \mathit{dz} = y \cdot \mathit{dx} + x \cdot \mathit{dy} \;\mathbf{in}\; (-(s \cdot \mathit{dz}),\; c \cdot \mathit{dz})\bigr)
+\end{aligned}
+++++
+
+<<fig:cosSinProd-sharing>> 以数据流图呈现了上述求导结果在原值路径与导数闭包之间的共享关系。
+
+[[fig:cosSinProd-sharing]]
+.`cosSinProd` 经 `D` 范畴求导后的原值路径与导数线性映射闭包之间的计算共享（对应原演讲幻灯片第 14 页）
+image::simple-essence-of-automatic-differentiation/diagram-1.svg[cosSinProd 原值与导数计算共享图, align=center]
+
+对照公式与 <<fig:cosSinProd-sharing>> 可以看到，即便在这个只有三步运算的小例子里，已经出现了三层紧密的计算共享：
+
+* 原值中间结果 stem:[z = x \cdot y] 只算一次，供 stem:[\cos z] 与 stem:[\sin z] 共用；
+* 原值输出 stem:[c = \cos z] 与 stem:[s = \sin z] 各自只算一次，随后跨过闭包边界直接复用于导数线性映射内部（stem:[\cos] 的导数复用 stem:[s]，stem:[\sin] 的导数复用 stem:[c]），不再重新调用三角函数；
+* 导数线性映射内部的中间扰动 stem:[\mathit{dz} = y \cdot \mathit{dx} + x \cdot \mathit{dy}] 也只算一次，同时供给两个输出分量 stem:[-(s \cdot \mathit{dz})] 与 stem:[c \cdot \mathit{dz}]。
+
+这三层共享也呼应了前文将原函数与导数合并进规范 \eqref{eq:dhat-spec} 时的第二重收益：除恢复组合性外，一并编译原函数与导数让编译器能直接复用公共子表达式。如果将 stem:[f] 与 stem:[\mathcal{D}\, f] 割裂计算，stem:[z]、stem:[\cos z] 与 stem:[\sin z] 等原值子表达式就会反复重算，在深层复合中演变为可观的冗余开销。
+
+=== 重新审视传统 AD 叙事与开放问题
+
+通过上述编译框架与具体示例，传统 AD 教程和程序设计语言讨论中习以为常的一些说法值得重新审视。以下四个观点集中体现了这一范畴化视角与主流叙事的分歧，也标出了尚待探索的边界。
+
+==== 微分与计算图无关
+
+主流 AD 文献（尤其是机器学习领域的反向模式与 TensorFlow 等框架）几乎总是围绕计算图或 tape 展开叙述。Elliott 对此提出尖锐批评：微分与图毫无关系 cite:[elliott2018simple]。
+
+任何具有组合性的 API（哪怕是小学算术中的加法、乘法与字面量）都可以画成图，因为一个运算的输出会流入下一个运算的输入；但没有人会认为“算术是一门关于图的学问”。微分的研究对象是函数，而非图。即便我们在展示 `cosSinProd` 的结果时画出 <<fig:cosSinProd-sharing>> 这样的数据流图，图也是在求导之后才出现的，而非求导之前（the graph came second, not first）：求导本身完全在范畴 `D` 中完成，图只是把已经求出的可微函数重新实例化到可视化范畴里渲染出来的展示手段。
+
+更进一步，一开始就按“树与图”的思路设计 AD，反而会凭空制造难题。语法树易于结构化组合，但无法表达共享，展开后体积可能比等价的 DAG 大出指数级；DAG 保留了共享，却极难组合式地变换。因此，基于图的方案不得不投入大量工程复杂度去维护可变 tape，或把庞大的表达式树重构回 DAG。直接在类型化 stem:[\lambda]-演算与范畴组合子上求导，将共享交给编译器处理，就能从源头避免这一困境。
+
+==== 符号微分与 AD 的虚假二分
+
+不少 AD 论文与机器学习教材开篇都会把计算机求导划为三类：
+
+. **数值近似**（有限差分或割线法）：取邻近两点作差商估算导数，精度低且性能差（把这一类笼统叫作“数值微分”也有误导性，因为 AD 在运行时同样计算数值）；
+. **符号微分**：像高中微积分那样按规则操纵数学表达式，据称会因缺乏共享而导致表达式指数级膨胀；
+. **自动微分（AD）**：常视作独立于符号微分的第三条路线。
+
+在 Elliott 看来，将符号微分与 AD 截然对立是一种虚假二分 cite:[elliott2018simple]：“编译器在编译期所做的一切都是符号操作，程序在运行期执行的一切都是数值计算。”站在编译器视角，AD 就是由编译器执行的符号微分。
+
+教科书指责符号微分会导致运行期重复计算或编译期指数级膨胀，这并不是符号方法固有的缺陷，而是拙劣地实现符号微分（在无共享的表达式树上盲目展开）的结果。一旦把符号微分放进编译器内部执行（借助 GHC Core 的 `let`-绑定与公共子表达式消除），保持计算共享正是编译器的本职工作，`cosSinProd` 已经直接展示了这一效果。至于“符号微分可能遇到无法求导的表达式”这一顾虑，两种方法面对的是同一个边界：只要程序超出已知导数的原语词汇表，两者都会受阻，区别只是静态类型的范畴接口把这一边界显式提前到了编译期。
+
+==== Dual numbers 与标准前向模式的类型缺陷
+
+许多学习者最初通过 **dual numbers**（对偶数，形如 stem:[a + \mathit{da} \cdot \varepsilon]、满足 stem:[\varepsilon^2 = 0] 的数对）认识 AD：在支持运算符重载的语言里，把标量函数 stem:[a \to b] 提升为 dual numbers 之间的映射
+
+[stem]
+++++
+(a \times \mathit{da}) \longrightarrow (b \times \mathit{db})
+++++
+
+从而以极少代码实现**前向模式自动微分**（forward-mode AD，简称 FAD）。与前文的 `D` 对照，这种做法暴露出两处局限 cite:[elliott2018simple]。第一，成对数值只适用于标量函数，难以自然推广到一般向量空间与积类型。第二，也是更根本的一点，这一类型存在类型层面的缺陷。由积类型的泛性质，上述函数类型等价于
+
+[stem]
+++++
+\bigl((a \times \mathit{da}) \to (b \times \mathit{db})\bigr) \;\cong\; \bigl((a \times \mathit{da}) \to b\bigr) \times \bigl((a \times \mathit{da}) \to \mathit{db}\bigr)
+++++
+
+第一分量 stem:[(a \times \mathit{da}) \to b] 在类型上允许原值输出 stem:[b] 依赖输入扰动 stem:[\mathit{da}]。但从数学定义看，原函数值 stem:[f\, a] 绝不能依赖扰动 stem:[\mathit{da}]。这意味着满足该类型的函数里只有一部分对应合法的微分；标准前向模式之所以能算对，全靠实现者小心避免把 stem:[\mathit{da}] 漏进原值结果，而非靠类型系统保证。
+
+如果对这一类型稍作重构，禁止 stem:[b] 依赖 stem:[\mathit{da}]，即将第一分量收紧为 stem:[a \to b]，同时将第二分量 stem:[(a \times \mathit{da}) \to \mathit{db}] 柯里化为 stem:[a \to (\mathit{da} \to \mathit{db})]，就得到 stem:[a \to b \times (\mathit{da} \to \mathit{db})]；进一步约束扰动映射为线性映射 stem:[\mathit{da} \multimap \mathit{db}]，便直接导出
+
+[stem]
+++++
+(a \to b) \times \bigl(a \to (\mathit{da} \multimap \mathit{db})\bigr) \;\cong\; a \longrightarrow b \times (\mathit{da} \multimap \mathit{db})
+++++
+
+如果输入与输出属于向量空间（从而扰动类型满足 stem:[\mathit{da} = a]、stem:[\mathit{db} = b]），重构结果恰好就是前文的 `D`（即 stem:[a \to b \times (a \multimap b)]）。在这一表示下，原值输出在类型上不可能依赖输入扰动。
+
+==== 开放问题：sum types 与 Church encoding
+
+目前这套框架覆盖了标量与积类型（stem:[a \times b]），但程序设计语言中还有另一类基本代数数据类型：**sum types**（带标签的不交并 stem:[a + b]）。不交并首先在语义上带来连续性障碍：从实数线 stem:[\mathbb{R}] 等连通空间映入带左右标签的不交并 stem:[a + b] 时，纯连续函数不可能平滑地切换标签，只能始终停留在左分支或始终停留在右分支，因此没有有意义的连续函数，更谈不上通常意义下的可微性。下一节在线性映射范畴中会遇到形式上类似余积的结构，但其语义与带标签的不交并不同。
+
+另一个角度来自类型论中的 **Church encoding**：在类型化 stem:[\lambda]-演算里，不仅 sum types，就连积类型也可以借助函数与全称量词（即 **rank-2 polymorphism**）编码出来，这一构造在范畴论中对应 cone，也与 continuation 密切相关。Elliott 坦言，可微性与 Church encoding 如何交互仍是尚未解决的开放问题 cite:[elliott2018simple]：甚至在讨论 sum types 之前，如果先用 rank-2 polymorphism 对普通积类型做 Church encoding，可微性能否顺着编码自然传递？如果答案肯定，或许也能为理解 sum types 的微分提供线索。之所以能够如此清晰地提出这类基础问题，正是因为范畴化规范把 AD 还原到了简洁的代数核心。
+
+== 参数化自动微分：抽象线性态射与广义矩阵
+
+前文构造的微分类型 `D` 将导数固定表示为线性函数 stem:[a \multimap b]。把导数表示从线性函数抽离出来、改为类型参数之后，同一套自动微分框架就能统一容纳可加函数、广义矩阵，以及前向与反向两种模式 cite:[elliott2018simple]。
+
+=== 从观察出发：将线性映射参数化
+
+回头审视前文为 `D` 推导出的 `Category` 和 `Cartesian` 实例，会发现一个源于代码整理审美直觉的结构对称：`id`、stem:[\circ]、`exl`、`exr` 与 fork（stem:[\mathbin{\triangle}]）只调用了 stem:[\multimap] 上同名的操作，从未把导数当作函数求值，也没有依赖其内部实现。`D` 对导数表示的唯一要求，是构成合法的 `Cartesian` 范畴。于是可以把具体的线性函数 stem:[a \multimap b] 替换为一个抽象箭头类型参数 stem:[a \leadsto b]（在 Haskell 中写作 `(~>)`），得到参数化的微分类型 stem:[D_{(\leadsto)}]：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{newtype}\; D_{(\leadsto)}\, a\, b = D\, \bigl(a \to b \times (a \leadsto b)\bigr) \\[4pt]
+&\mathit{linearD} :: (a \to b) \to (a \leadsto b) \to D_{(\leadsto)}\, a\, b \\
+&\mathit{linearD}\, f\, f' = D\, \bigl(\lambda a \to (f\, a,\, f')\bigr) \\[6pt]
+&\mathbf{instance}\; \mathrm{Category}\; (\leadsto) \Rightarrow \mathrm{Category}\; D_{(\leadsto)}\; \mathbf{where} \\
+&\quad \mathit{id} = \mathit{linearD}\; \mathit{id}\; \mathit{id} \\
+&\quad D\, g \circ D\, f = D\, \bigl(\lambda a \to \mathbf{let}\; \{(b, f') = f\, a;\; (c, g') = g\, b\}\; \mathbf{in}\; (c,\, g' \circ f')\bigr) \\[6pt]
+&\mathbf{instance}\; \mathrm{Cartesian}\; (\leadsto) \Rightarrow \mathrm{Cartesian}\; D_{(\leadsto)}\; \mathbf{where} \\
+&\quad \mathit{exl} = \mathit{linearD}\; \mathit{exl}\; \mathit{exl} \\
+&\quad \mathit{exr} = \mathit{linearD}\; \mathit{exr}\; \mathit{exr} \\
+&\quad D\, f \mathbin{\triangle} D\, g = D\, \bigl(\lambda a \to \mathbf{let}\; \{(b, f') = f\, a;\; (c, g') = g\, a\}\; \mathbf{in}\; ((b, c),\, f' \mathbin{\triangle} g')\bigr) \\[6pt]
+&\mathbf{instance}\; \dots \Rightarrow \mathrm{NumCat}\; D_{(\leadsto)}\; \mathbf{where} \\
+&\quad \mathit{negate} = \mathit{linearD}\; \mathit{negate}\; \mathit{negate} \\
+&\quad \mathit{add} = \mathit{linearD}\; \mathit{add}\; \mathit{add} \\
+&\quad \mathit{mul} = \text{??}
+\end{aligned}
+++++
+
+对比前后的定义，`Category` 和 `Cartesian` 的实现体几乎未变，只有 `linearD` 多了一个参数。过去线性映射本身就是函数，所以 `linearD f` 可以把同一个 `f` 同时用作原函数和导数；现在原值计算仍由普通函数 stem:[f \mathrel{{:}{:}} a \to b] 完成，导数部分却属于抽象范畴中的态射 stem:[f' \mathrel{{:}{:}} a \leadsto b]，两者类型不同，因此 `linearD` 必须显式接收 `f` 和 `f'` 两个参数。在 stem:[\mathit{id} = \mathit{linearD}\; \mathit{id}\; \mathit{id}]、stem:[\mathit{exl} = \mathit{linearD}\; \mathit{exl}\; \mathit{exl}] 等写法中，前一个同名符号取自函数范畴 stem:[(\to)]，后一个取自抽象范畴 stem:[(\leadsto)]。
+
+在数值运算 `NumCat` 中，`negate` 和 `add` 都是线性映射，同样可以写作 stem:[\mathit{linearD}\; \mathit{negate}\; \mathit{negate}] 与 stem:[\mathit{linearD}\; \mathit{add}\; \mathit{add}]（实例头省略的类型约束将在下一小节补齐）。真正卡住的地方是乘法 `mul`。
+
+=== 抽象乘法求导：Cocartesian 与 ScalarCat
+
+乘法不是线性映射，无法交给 `linearD` 处理。在以线性函数为导数表示的版本里，`mul` 按乘积法则写作：
+
+[stem]
+++++
+\mathit{mul} = D\bigl(\mathit{mul} \mathbin{\triangle} (\lambda (x, y) \to \lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy})\bigr)
+++++
+
+这里外层的 `mul` 属于 stem:[D\,(s \times s)\,s]，右侧括号内的 `mul` 则是普通函数 stem:[(s \times s) \to s]，经由函数范畴的 stem:[\mathbin{\triangle}] 与导数构造器配对。外层 stem:[\lambda (x, y) \to \cdots] 表达导数对基点 stem:[(x, y)] 的依赖，落在 stem:[D_{(\leadsto)}] 定义中的普通函数箭头 stem:[\to] 这一层，并不妨碍抽象。问题出在内层的 stem:[\lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy}]，直接把导数写死成了接收二元组的函数，无法用于任意范畴 stem:[(\leadsto)]。
+
+拆开 stem:[\lambda (\mathit{dx}, \mathit{dy}) \to y \cdot \mathit{dx} + x \cdot \mathit{dy}]，里面包含两种通用的线性模式：
+
+* **标量缩放**（`scale`）：乘法虽然不是线性的，却是双线性的：固定其中一个乘数后，关于另一个乘数的运算就是线性映射。在线性函数上，缩放定义为
++
+[stem]
+++++
+\mathit{scale} :: s \to (s \multimap s), \qquad \mathit{scale}\,u = \lambda v \to u \cdot v
+++++
+* **join**（记作 stem:[\mathbin{\triangledown}]）：接收两个具有相同陪域的线性映射，把输入对拆开后分别送入两者，再将结果相加：
++
+[stem]
+++++
+(\mathbin{\triangledown}) :: (a \multimap c) \to (b \multimap c) \to ((a \times b) \multimap c), \qquad
+f \mathbin{\triangledown} g = \lambda (x, y) \to f\,x + g\,y
+++++
++
+对照 fork（stem:[\mathbin{\triangle}]）可以看出两者的对偶关系：fork 将两个同定义域的态射 stem:[a \leadsto c] 与 stem:[a \leadsto d] 合并为 stem:[a \leadsto (c \times d)]；把所有箭头方向反转过来，就得到 join，将两个同陪域的态射 stem:[a \leadsto c] 与 stem:[b \leadsto c] 合并为 stem:[(a \times b) \leadsto c]。
+
+用 `scale` 和 stem:[\mathbin{\triangledown}] 重写乘法导数，就去掉了内层的函数抽象，使其直接适用于 stem:[D_{(\leadsto)}\,(s \times s)\,s]：
+
+++++
+\begin{equation}\label{eq:mul-abstract}
+\mathit{mul} = D\bigl(\mathit{mul} \mathbin{\triangle} (\lambda (x, y) \to \mathit{scale}\,y \mathbin{\triangledown} \mathit{scale}\,x)\bigr)
+\end{equation}
+++++
+
+括号里 stem:[\mathit{scale}\,y] 在前、stem:[\mathit{scale}\,x] 在后：作用于切向量 stem:[(\mathit{dx}, \mathit{dy})]，第一分量 stem:[\mathit{dx}] 由 stem:[\mathit{scale}\,y] 乘以 stem:[y]，第二分量 stem:[\mathit{dy}] 由 stem:[\mathit{scale}\,x] 乘以 stem:[x]，相加恰好得到 stem:[y \cdot \mathit{dx} + x \cdot \mathit{dy}]。这一改写没有改变函数语义，但把乘法求导完全转写成了可推广的范畴词汇。
+
+连同前文定义的 `Category` 与 `Cartesian`，参数化自动微分所需的完整线性态射接口由四个 typeclass 组成，新增的两个接口定义如下 cite:[elliott2018simple]：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{class}\; \mathrm{Category}\; (\leadsto) \Rightarrow \mathrm{Cocartesian}\; (\leadsto)\; \mathbf{where} \\
+&\quad \mathit{inl} :: a \leadsto (a \times b) \\
+&\quad \mathit{inr} :: b \leadsto (a \times b) \\
+&\quad (\mathbin{\triangledown}) :: (a \leadsto c) \to (b \leadsto c) \to \bigl((a \times b) \leadsto c\bigr) \\[6pt]
+&\mathbf{class}\; \mathrm{ScalarCat}\; (\leadsto)\; s\; \mathbf{where} \\
+&\quad \mathit{scale} :: s \to (s \leadsto s)
+\end{aligned}
+++++
+
+由此，上一小节 `NumCat` 遗留的约束也一并补全：在任意同时支持 `Cocartesian` 和 `ScalarCat` 的线性范畴中，加法对应的线性态射就是 stem:[\mathit{id} \mathbin{\triangledown} \mathit{id}]（将 stem:[(x, y)] 映为 stem:[x + y]），取反对应的线性态射就是 stem:[\mathit{scale}\,(-1)]。因此 `NumCat` 在 stem:[D_{(\leadsto)}] 上不需要额外的专门抽象，只需 stem:[(\leadsto)] 具备上述词汇即可。
+
+熟悉范畴论或函数式编程的读者可能会对 `Cocartesian` 的类型签名感到意外：按惯例，余积（coproduct）应当对应不交并 stem:[a + b]（Haskell 中的 `Either a b`），为什么这里的 `inl`、`inr` 和 stem:[\mathbin{\triangledown}] 用的却是积类型 stem:[a \times b]？因为这里处理的是向量空间（或加法交换幺半群）之间的线性映射。在集合与普通函数范畴中，有限积 stem:[a \times b] 与有限余积 stem:[a + b] 截然不同；但在线性映射范畴中，有限积与有限余积重合为同一个对象，称为 **biproduct**（双积，在线性代数中即直和 stem:[a \oplus b]）。这一点可以直接按余积的泛性质核验：借助零元定义两个线性嵌入 stem:[\mathit{inl}\,x = (x, 0)] 与 stem:[\mathit{inr}\,y = (0, y)]，那么对任意线性映射 stem:[f \mathrel{{:}{:}} a \multimap c] 与 stem:[g \mathrel{{:}{:}} b \multimap c]，因为线性映射保零（stem:[f\,0 = 0, g\,0 = 0]），有
+
+[stem]
+++++
+(f \mathbin{\triangledown} g) \circ \mathit{inl} = \lambda x \to f\,x + g\,0 = f, \qquad
+(f \mathbin{\triangledown} g) \circ \mathit{inr} = \lambda y \to f\,0 + g\,y = g
+++++
+
+反之，任意线性映射 stem:[h \mathrel{{:}{:}} (a \times b) \multimap c] 都满足 stem:[h(x, y) = h\bigl((x, 0) + (0, y)\bigr) = h(\mathit{inl}\,x) + h(\mathit{inr}\,y)]，因此 stem:[h] 由 stem:[h \circ \mathit{inl}] 与 stem:[h \circ \mathit{inr}] 唯一确定。正是对象的加法结构与态射的线性性，让积类型 stem:[a \times b] 同时满足余积的泛性质。
+
+有了这套接口，最直接的第一个实例就是将**可加函数**（additive function，在有限维实向量空间上承载线性映射的角色）封装为 `newtype`，记作 stem:[a \to^{ + } b]（代码中写作 `pass:c[a ->+ b]`）：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{newtype}\; a \to^{ + } b = \mathrm{AddFun}\,(a \to b) \\[6pt]
+&\mathbf{instance}\; \mathrm{Category}\; (\to^{ + })\; \mathbf{where} \\
+&\quad \mathit{id} = \mathrm{AddFun}\;\mathit{id} \\
+&\quad (\circ) = \mathit{inNew2}\;(\circ) \\[6pt]
+&\mathbf{instance}\; \mathrm{Cartesian}\; (\to^{ + })\; \mathbf{where} \\
+&\quad \mathit{exl} = \mathrm{AddFun}\;\mathit{exl} \\
+&\quad \mathit{exr} = \mathrm{AddFun}\;\mathit{exr} \\
+&\quad (\mathbin{\triangle}) = \mathit{inNew2}\;(\mathbin{\triangle}) \\[6pt]
+&\mathbf{instance}\; \mathrm{Cocartesian}\; (\to^{ + })\; \mathbf{where} \\
+&\quad \mathit{inl} = \mathrm{AddFun}\;(\lambda x \to (x, 0)) \\
+&\quad \mathit{inr} = \mathrm{AddFun}\;(\lambda y \to (0, y)) \\
+&\quad (\mathbin{\triangledown}) = \mathit{inNew2}\;(\lambda f\; g\; (x, y) \to f\, x + g\, y) \\[6pt]
+&\mathbf{instance}\; \mathrm{Multiplicative}\; s \Rightarrow \mathrm{ScalarCat}\; (\to^{ + })\; s\; \mathbf{where} \\
+&\quad \mathit{scale}\, u = \mathrm{AddFun}\;(u \cdot)
+\end{aligned}
+++++
+
+辅助组合子 stem:[\mathit{inNew2}] 把二元操作提升到 `newtype` 包装器上：stem:[\mathit{inNew2}\; \mathit{op}\; (\mathrm{AddFun}\, f)\; (\mathrm{AddFun}\, g) = \mathrm{AddFun}\; (\mathit{op}\; f\; g)]，即先拆包、对底层函数做运算，再重新包回 `AddFun`。在 `Cocartesian` 实例里，stem:[\lambda x \to (x, 0)] 与 stem:[\lambda y \to (0, y)] 在支持元组切片（TupleSections）的 Haskell 中可简写为 `(, 0)` 与 `(0, )`。另外，和 Elliott 的幻灯片一致，上面为了行文简洁省略了要求类型具备加法结构（零元 stem:[0] 与加法 stem:[ + ]）的约束；完整实现通过受限范畴（constrained category）在对象层携带这些约束 cite:[elliott2018simple]。将参数化类型 stem:[D_{(\leadsto)}] 实例化为 stem:[D_{(\to^{ + })}]，就原封不动地恢复了前文基于函数的简单自动微分，只不过导数表示如今成了可以自由替换的部件。
+
+=== 函数表示的瓶颈：提取显式数据表示
+
+既然 stem:[D_{(\to^{ + })}] 已经足够简单，为什么还要为 stem:[(\leadsto)] 寻找别的实例？函数表示的核心局限在于：很多实际任务并不满足于“把导数当黑盒函数作用在某个输入扰动上”，而是需要把导数提取为显式的数据结构（向量或矩阵）。
+
+两个典型场景足以说明这一需求：
+
+* **计算机图形学中的光照与着色**：为了计算三维参数曲面上某一点的光照强度，需要求出该点处的表面法向量，再与光线或视线方向做点积。表面法向量由曲面的两个偏导向量做叉积得到；叉积运算要求拿到显式坐标向量，仅凭一个线性函数闭包无法直接完成。
+* **机器学习与深度学习中的梯度下降**：优化高维目标函数 stem:[f \mathrel{{:}{:}} \mathbb{R}^n \to \mathbb{R}] 时，算法必须显式拿到梯度向量 stem:[\nabla f(x) \in \mathbb{R}^n]，才能沿负梯度方向更新全部参数。
+
+如果手头只有一个线性函数 stem:[L \mathrel{{:}{:}} \mathbb{R}^n \to^{ + } \mathbb{R}^m]，要如何从中提取出 Jacobian 矩阵或梯度向量？由于 stem:[L] 是线性的，只需确定 stem:[L] 在定义域一组基上的取值，就能唯一确定整个映射。最标准的做法是取 stem:[n \times n] 单位矩阵的行（或列）向量作为标准基 stem:[e_1, \dots, e_n]（即每个向量恰有一个分量为 `1`、其余 stem:[n - 1] 个分量为 `0` 的 **one-hot vector**），依次输入 stem:[L]。把 stem:[L(e_1), \dots, L(e_n)] 拼成列，就得到完整的 stem:[m \times n] Jacobian 矩阵（当 stem:[m = 1] 时即 stem:[n] 个偏导数组成的梯度向量）。
+
+这种方法在定义域维数较高时代价极高。在深度学习中，参数维数 stem:[n] 往往达到数百万甚至更高。为了提取一个梯度向量，我们需要构造 stem:[n] 个 stem:[n] 维稀疏的 one-hot vector，并将函数 stem:[L] 重复执行 stem:[n] 遍。即便只计输入本身，每遍也要处理 stem:[n] 维向量，总计算量至少为 stem:[\Omega(n^2)]（更一般地，是单次线性映射求值开销的 stem:[n] 倍）。
+
+在基于梯度的优化里，这种开销极不对称：输入定义域的维数 stem:[n] 极其庞大，最终输出的目标函数值却只有 1 维。函数表示的提取代价完全由定义域维数 stem:[n] 决定，而不是由 1 维的陪域决定。要扭转这一局面，就不能先把导数表示成函数再事后采样，而应当从一开始就更换导数的表示方式。
+
+=== 广义矩阵与分块矩阵代数
+
+最自然的替代方案是直接用矩阵表示线性映射。在强类型函数式语言里，矩阵不必局限于以整数行列下标索引的二维扁平数组，而可以表示为按定义域与陪域类型索引的**嵌套结构**（structure of structures）cite:[elliott2018simple]：
+
+[stem]
+++++
+\begin{aligned}
+&\mathbf{newtype}\; M_s\, a\, b = \mathrm{L}\;\bigl(V_s\, b\, (V_s\, a\, s)\bigr) \\
+&\mathit{applyL} :: M_s\, a\, b \to (a \to^{ + } b)
+\end{aligned}
+++++
+
+这里 stem:[s] 是标量类型，任意有限维向量空间类型 stem:[a] 都对应一个以 stem:[s] 为元素的容器 stem:[V_s\,a\,s]（例如标量类型对应单元素容器，积类型 stem:[a \times b] 对应两个容器的乘积）。于是从 stem:[a] 到 stem:[b] 的广义矩阵 stem:[M_s\,a\,b] 包装了嵌套结构 stem:[V_s\,b\,(V_s\,a\,s)]：外层 stem:[V_s\,b] 按陪域 stem:[b] 索引每一行，内层 stem:[V_s\,a\,s] 按定义域 stem:[a] 存放该行的所有标量系数。对于 stem:[a = \mathbb{R}^n] 与 stem:[b = \mathbb{R}^m]，stem:[M_s\,a\,b] 正是按行组织的 stem:[m \times n] 矩阵；语义解释 `applyL` 将矩阵作用于输入向量 stem:[x]（逐行计算与 stem:[x] 的内积），给出对应的线性映射 stem:[a \to^{ + } b]（原演讲幻灯片中简记作底层函数类型 stem:[a \to b]）。
+
+如何为 stem:[M_s] 写出 `Category`、`Cartesian`、`Cocartesian` 与 `ScalarCat` 的实例？做法与前文推导 `D` 如出一辙，再玩一次“同态求解”的游戏：规定语义映射 `applyL` 必须保持全部范畴结构，例如
+
+[stem]
+++++
+\mathit{applyL}\,\mathit{id} = \mathit{id}, \qquad
+\mathit{applyL}\,(N \circ M) = \mathit{applyL}\,N \circ \mathit{applyL}\,M
+++++
+
+以及对 `exl`、`exr`、stem:[\mathbin{\triangle}]、`inl`、`inr`、stem:[\mathbin{\triangledown}] 和 `scale` 的同类等式。逐条求解这些方程，就能把广义矩阵上的全部操作推导出来；其中求解 stem:[\mathit{applyL}\,(N \circ M) = \mathit{applyL}\,N \circ \mathit{applyL}\,M] 得到的正是矩阵乘法。
+
+这一视角顺带回答了一个容易被忽视的基础问题：为什么矩阵乘法满足结合律 stem:[(P \circ N) \circ M = P \circ (N \circ M)]？线性代数教材通常先用下标求和公式 stem:[(AB)_{ij} = \sum_l A_{il} B_{lj}] 凭空定义乘法，事后再靠调换二重求和顺序硬算一遍来证明结合律。但在同态框架下，矩阵乘法本来就是为实现线性函数复合而解出的表示。因为 `applyL` 保持复合，而函数复合天然满足结合律，我们直接得到
+
+[stem]
+++++
+\begin{aligned}
+\mathit{applyL}\,\bigl((P \circ N) \circ M\bigr)
+&= (\mathit{applyL}\,P \circ \mathit{applyL}\,N) \circ \mathit{applyL}\,M \\
+&= \mathit{applyL}\,P \circ (\mathit{applyL}\,N \circ \mathit{applyL}\,M)
+= \mathit{applyL}\,\bigl(P \circ (N \circ M)\bigr)
+\end{aligned}
+++++
+
+再由矩阵与所表示的线性映射一一对应（即 `applyL` 是单射），就能直接推出 stem:[(P \circ N) \circ M = P \circ (N \circ M)]。结合律不是事后验证的代数巧合，而是矩阵乘法在诞生之初就从函数复合继承下来的性质。
+
+只取线性态射词汇里的三个操作，就能写出分块矩阵的全部代数：
+
+[stem]
+++++
+\begin{aligned}
+\mathit{scale} &:: s \to (s \leadsto s) && \text{（} 1 \times 1 \text{ 标量块）} \\
+(\mathbin{\triangledown}) &:: (a \leadsto c) \to (b \leadsto c) \to \bigl((a \times b) \leadsto c\bigr) && \text{（水平拼接：同高）} \\
+(\mathbin{\triangle}) &:: (a \leadsto c) \to (a \leadsto d) \to \bigl(a \leadsto (c \times d)\bigr) && \text{（垂直堆叠：同宽）}
+\end{aligned}
+++++
+
+仅凭这三个构造子，就足以递归拼出任意有限维矩阵：每个 stem:[1 \times 1] 元素由 `scale` 给出，若干同高矩阵经由 stem:[\mathbin{\triangledown}] 横向并排（定义域从 stem:[a] 与 stem:[b] 扩为 stem:[a \times b]，对应列数相加），若干同宽矩阵经由 stem:[\mathbin{\triangle}] 纵向叠放（陪域从 stem:[c] 与 stem:[d] 扩为 stem:[c \times d]，对应行数相加）。更重要的是，矩阵的矩形性（rectangularity）与拼接时的维度兼容完全由类型静态保证：stem:[\mathbin{\triangledown}] 强制左右两块共享陪域 stem:[c]（行数相等），stem:[\mathbin{\triangle}] 强制上下两块共享定义域 stem:[a]（列数相等）。类型检查器会在编译期直接拒绝任何行列不匹配的分块拼接。
+
+=== 复合结合律、矩阵链乘法与前向/反向模式
+
+将 stem:[D_{(\leadsto)}] 实例化为广义矩阵 stem:[D_{M_s}] 后，导数在计算过程中直接以矩阵形式出现，其中每一次复合 stem:[g' \circ f'] 都对应一次矩阵乘法。虽然矩阵乘法满足结合律，对同一条复合链 stem:[L_k \circ \dots \circ L_2 \circ L_1] 加上不同的括号不会改变数学结果，但计算代价却可能相差数个数量级。
+
+用一条三段复合链 stem:[L_3 \circ L_2 \circ L_1] 可以直接看出差别。设
+
+[stem]
+++++
+L_1 :: \mathbb{R}^n \leadsto \mathbb{R}^m \; (m \times n), \qquad
+L_2 :: \mathbb{R}^m \leadsto \mathbb{R}^p \; (p \times m), \qquad
+L_3 :: \mathbb{R}^p \leadsto \mathbb{R}^q \; (q \times p)
+++++
+
+一个 stem:[d_1 \times d_2] 矩阵与一个 stem:[d_2 \times d_3] 矩阵相乘需要 stem:[d_1 d_2 d_3] 次标量乘法。比较两种结合顺序：
+
+* **右结合** stem:[L_3 \circ (L_2 \circ L_1)]：先算 stem:[L_2 \circ L_1] 得 stem:[p \times n] 矩阵（代价 stem:[p m n]），再左乘 stem:[L_3]（代价 stem:[q p n]），总代价为 stem:[p m n + q p n]。
+* **左结合** stem:[(L_3 \circ L_2) \circ L_1]：先算 stem:[L_3 \circ L_2] 得 stem:[q \times m] 矩阵（代价 stem:[q p m]），再右乘 stem:[L_1]（代价 stem:[q m n]），总代价为 stem:[q p m + q m n]。
+
+代入两类极端维度就能看出差距。如果最终输出是标量（stem:[q = 1]）且中间各层与输入同维（stem:[m = p = n]），右结合需要 stem:[n^3 + n^2] 次标量乘法，中间还要构造 stem:[n \times n] 矩阵；左结合每一步都只做 stem:[1 \times n] 行向量与 stem:[n \times n] 矩阵的乘法，总代价仅为 stem:[2n^2]，加速比达到 stem:[n/2] 量级。相反，如果输入是标量（stem:[n = 1]）而各层输出为 stem:[m] 维（stem:[p = q = m]），右结合只需 stem:[2m^2]（每步维护 stem:[m \times 1] 列向量），左结合则需要 stem:[m^3 + m^2] 次。
+
+回头看 stem:[D_{(\leadsto)}] 的复合规则：stem:[D\, g \circ D\, f] 直接生成 stem:[g' \circ f']，对结合顺序完全中立，只会原样保留程序员写下的括号结构。但程序员组织代码时追求清晰与模块化，并不是为了迁就自动微分的矩阵乘法开销；代码可读性与求导效率往往彼此冲突。因此，重新安排结合顺序的职责不应交给程序员，而应交给编译器。
+
+给定一条长度为 stem:[k] 的矩阵复合链，寻找总代价最小的加括号方案，正是算法中的经典**矩阵链乘法**（matrix chain multiplication）问题：标准动态规划算法的复杂度为 stem:[O(k^3)]，而 Hu–Shing 算法可以进一步降至 stem:[O(k \log k)] cite:[hu1982computation,hu1984computation]。在静态类型框架下，这还带来一个重要优势：如果暂不考虑依赖运行期数值的特殊稀疏性，矩阵乘法的代价只取决于矩阵维度，与元素取值无关。在广义矩阵 stem:[M_s\,a\,b] 中，维度信息已经编码在类型 stem:[a] 和 stem:[b] 中；因为类型是编译期信息，最优重结合可以在编译期静态决定，不会在运行期引入规划开销。
+
+在所有可能的结合方式里，最常见的两个极端恰恰统一了自动微分的两种经典模式 cite:[elliott2018simple]：
+
+* 全右结合 stem:[L_k \circ (\dots \circ (L_2 \circ L_1)\dots)]：沿计算流从输入向输出依次累乘导数，这就是前文提到的前向模式（FAD），适用于输入维数低、输出维数高的场景。
+* 全左结合 stem:[(\dots(L_k \circ L_{k-1}) \circ \dots) \circ L_1]：从最终输出反向往输入依次累乘导数，这就是**反向模式自动微分**（reverse-mode AD，简称 RAD），也就是机器学习中广泛使用的反向传播。在梯度优化任务里，定义域维数 stem:[n] 高达数百万而陪域仅为 1 维；全左结合每一步只需用行向量左乘局部 Jacobian，避开了高维中间矩阵乘积，相较前向模式通常能带来与定义域维数 stem:[n] 同量级的加速。
+
+需要说明的是，当最终陪域维度 stem:[q = 1] 且其余各层维度都不小于 stem:[2] 时，由矩阵链乘法的最优性结构可知，全左结合严格最优；只有在 stem:[q > 1] 且中间存在更窄瓶颈，或者 stem:[q = 1] 且某个中间维度同样为 stem:[1] 时，非全左结合才可能胜出（例如三段链 stem:[(1 \times 1)(1 \times 100)(100 \times 10)] 中，右结合代价为 stem:[1000 + 10 = 1010]，低于左结合的 stem:[100 + 1000 = 1100]）。在常规高维到标量模型中，全左结合已足以带来决定性的性能提升。
+
+== 反向模式自动微分：Continuation 范畴、向量空间对偶与反向传播
+
+广义矩阵实例 stem:[D_{M_s}] 将前向与反向模式统一为复合链的两种结合顺序，但仍有两处瓶颈待解：一是怎样在不编写全局矩阵链优化器的前提下，把任意嵌套复合自动重排为全左结合；二是高维中间函数的局部矩阵 stem:[M_s\,a\,b] 呈二次规模且极其稀疏（例如 `id`、`exl`、`inl`），能否直接跳过矩阵构造算出梯度向量？Elliott 在原演讲后半段只用两个通用代数构造就一并解决了这两个问题：continuation 范畴与向量空间对偶 cite:[elliott2018simple]。
+
+=== 用 Continuation 范畴自动左结合
+
+把任意结合顺序的复合链统一改写成全左结合，可以借用函数式编程中的 CPS（continuation-passing style）技巧。固定整段计算的最终目标类型 stem:[r]，对于底层范畴 stem:[(\leadsto)] 中从 stem:[a] 到 stem:[b] 的态射，改用“消费方式”来间接表示：只要给定把 stem:[b] 送往最终结果 stem:[r] 的消费者 stem:[b \leadsto r]，就产出把 stem:[a] 送往 stem:[r] 的消费者 stem:[a \leadsto r]。写成 `newtype` 定义与语义映射（representation homomorphism）即：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{newtype}\; &\mathrm{Cont}^r_{(\leadsto)}\,a\,b = \mathrm{Cont}\;\bigl((b \leadsto r) \to (a \leadsto r)\bigr) \\
+\mathit{cont} ::{} &\mathrm{Category}\;(\leadsto) \Rightarrow (a \leadsto b) \to \mathrm{Cont}^r_{(\leadsto)}\,a\,b \\
+\mathit{cont}\;v ={} &\mathrm{Cont}\;(\circ\,v)
+\end{aligned}
+++++
+
+展开来看，stem:[\mathit{cont}\,v] 包装的是函数 stem:[\lambda h \to h \circ v]：面对下游 continuation stem:[h \mathrel{{:}{:}} b \leadsto r]，先执行 stem:[v]，再交给 stem:[h] 消费。这一间接表示不丢失信息；当顶层复合链的最终目标恰好是 stem:[r] 时，只需向得到的 continuation 函数传入恒等态射 stem:[\mathit{id} \mathrel{{:}{:}} r \leadsto r]，就能启动求值并取回原态射。
+
+接下来继续按“代数求解游戏”推演：要求 stem:[\mathit{cont}] 保持范畴结构，解出 stem:[\mathrm{Cont}^r_{(\leadsto)}] 的 `Category` 实例。恒等态射满足 stem:[(\circ\,\mathit{id})\,h = h \circ \mathit{id} = h]，因此 stem:[\mathit{id} = \mathrm{Cont}\,\mathit{id}]。对复合态射 stem:[w \circ v]（其中 stem:[v \mathrel{{:}{:}} a \leadsto b]、stem:[w \mathrel{{:}{:}} b \leadsto c]），要求 stem:[\mathit{cont}\,(w \circ v) = \mathit{cont}\,w \circ \mathit{cont}\,v]。对任意 stem:[h \mathrel{{:}{:}} c \leadsto r]，由底层复合的结合律可得：
+
+[stem]
+++++
+(\circ\,(w \circ v))\,h = h \circ (w \circ v) = (h \circ w) \circ v = \bigl((\circ\,v) \circ (\circ\,w)\bigr)\,h
+++++
+
+外层函数复合的顺序正好翻转。令 stem:[f \mathrel{{:}{:}} (b \leadsto r) \to (a \leadsto r)]、stem:[g \mathrel{{:}{:}} (c \leadsto r) \to (b \leadsto r)]，就唯一确定了 `Category` 实例：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{instance}\; &\mathrm{Category}\;(\leadsto) \Rightarrow \mathrm{Category}\;\mathrm{Cont}^r_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{id} = \mathrm{Cont}\,\mathit{id} \\
+&\mathrm{Cont}\,g \circ \mathrm{Cont}\,f = \mathrm{Cont}\;(f \circ g)
+\end{aligned}
+++++
+
+这一简短定义为何能强制整条链全左结合？不妨把右结合的三元复合 stem:[w \circ (v \circ u)] 与均衡括号的四元复合 stem:[(v_4 \circ v_3) \circ (v_2 \circ v_1)]（末段目标类型都是 stem:[r]）放进 stem:[\mathrm{Cont}^r_{(\leadsto)}]，再传入初始 continuation stem:[\mathit{id} \mathrel{{:}{:}} r \leadsto r]。对 stem:[w \circ (v \circ u)]：
+
+[stem]
+++++
+\begin{aligned}
+\mathit{cont}\,w \circ (\mathit{cont}\,v \circ \mathit{cont}\,u)
+&= \mathrm{Cont}\,(\circ\,w) \circ \mathrm{Cont}\bigl((\circ\,u) \circ (\circ\,v)\bigr) \\
+&= \mathrm{Cont}\Bigl(\bigl((\circ\,u) \circ (\circ\,v)\bigr) \circ (\circ\,w)\Bigr)
+\end{aligned}
+++++
+
+把内部函数作用于 stem:[\mathit{id}]，按外层函数复合从右到左依次展开：
+
+[stem]
+++++
+\Bigl(\bigl((\circ\,u) \circ (\circ\,v)\bigr) \circ (\circ\,w)\Bigr)\,\mathit{id}
+= (\circ\,u)\,\bigl((\circ\,v)\,(\mathit{id} \circ w)\bigr)
+= \bigl((\mathit{id} \circ w) \circ v\bigr) \circ u
+++++
+
+同理，对四元复合 stem:[(v_4 \circ v_3) \circ (v_2 \circ v_1)]，stem:[\mathrm{Cont}] 中的顺序反转把最外层的 stem:[v_4] 送到外层管道最内端 stem:[\bigl((\circ\,v_1) \circ (\circ\,v_2)\bigr) \circ \bigl((\circ\,v_3) \circ (\circ\,v_4)\bigr)]。传入 stem:[\mathit{id}] 后，求值就会依次计算 stem:[\mathit{id} \circ v_4]、stem:[(\mathit{id} \circ v_4) \circ v_3]、stem:[((\mathit{id} \circ v_4) \circ v_3) \circ v_2]，最后复合 stem:[v_1]。无论源码最初怎样加括号，底层复合都严格按全左结合执行。如果最终目标 stem:[r] 是低维空间（例如一维标量），每一步的中间 continuation stem:[h] 都是高为 stem:[\dim(r)] 的扁平矩阵或行向量，避开了高维方阵相乘。
+
+这一表示还有另一项显著的性能收益。高维输入输出之间的中间函数 stem:[f] 在某点 stem:[a] 处的导数矩阵 stem:[\mathcal{D}\,f\,a] 尺寸随维度平方增长，却常常高度稀疏：零矩阵频繁出现（密度为 stem:[0]），恒等矩阵也十分常见（对共含 stem:[N] 个元素的方阵，恒等矩阵的非零密度只有 stem:[\sqrt{N}/N]）。先构造完整的稀疏矩阵 stem:[\mathcal{D}\,f\,a] 再左乘 stem:[h]，会把大量计算耗在零元素上。在 stem:[\mathrm{Cont}^r_{(\leadsto)}] 中，每个原语操作都直接接收 continuation stem:[h]，当场构造复合结果 stem:[h \circ \mathcal{D}\,f\,a]，根本不生成中间矩阵 stem:[\mathcal{D}\,f\,a]（例如恒等态射 stem:[\mathrm{Cont}\,\mathit{id}] 原样返回 stem:[h]，直接省去恒等矩阵的构造与乘法）。
+
+要把 stem:[\mathrm{Cont}^r_{(\leadsto)}] 接入参数化自动微分 stem:[D_{(\leadsto)}]，还需要实现 `Cartesian`、`Cocartesian` 与 `ScalarCat` 实例。推导要用到 `Cocartesian` 范畴中成对态射与积域态射之间的同构。需要说明，下面定义的 stem:[\mathit{join}] 是前文二元算子 stem:[\mathbin{\triangledown}] 的非柯里化版本（接收态射二元组而非依次接收两个参数），与 stem:[\mathit{unjoin}] 互为逆映射：
+
+[stem]
+++++
+\begin{aligned}
+\mathit{join}   &:: \mathrm{Cocartesian}\;(\leadsto) \Rightarrow (a \leadsto c) \times (b \leadsto c) \to \bigl((a \times b) \leadsto c\bigr) \\
+\mathit{unjoin} &:: \mathrm{Cocartesian}\;(\leadsto) \Rightarrow \bigl((a \times b) \leadsto c\bigr) \to (a \leadsto c) \times (b \leadsto c) \\
+\mathit{join}\;(p, q) &= p \mathbin{\triangledown} q \\
+\mathit{unjoin}\;h    &= (h \circ \mathit{inl},\; h \circ \mathit{inr})
+\end{aligned}
+++++
+
+由余积（在线性映射范畴中即 biproduct）的泛性质，stem:[\mathit{unjoin}\,(\mathit{join}\,(p, q)) = ((p \mathbin{\triangledown} q) \circ \mathit{inl},\; (p \mathbin{\triangledown} q) \circ \mathit{inr}) = (p, q)]，且 stem:[\mathit{join}\,(\mathit{unjoin}\,h) = (h \circ \mathit{inl}) \mathbin{\triangledown} (h \circ \mathit{inr}) = h]，两者互逆。
+
+借助这一同构，我们逐项求解要求 stem:[\mathit{cont}] 保持结构所给出的方程。先看最容易忽略前提条件的 `Cartesian` 实例。在同时具备 `Cartesian` 与 `Cocartesian` 结构的线性 biproduct 范畴中，投影与嵌入满足 stem:[\mathit{exl} \circ \mathit{inl} = \mathit{id}]、stem:[\mathit{exl} \circ \mathit{inr} = 0] 以及 stem:[\mathit{inl} \circ \mathit{exl} + \mathit{inr} \circ \mathit{exr} = \mathit{id}]。对任意线性态射 stem:[h \mathrel{{:}{:}} a \leadsto r]（因此满足 stem:[h \circ 0 = 0]），检验 stem:[h \circ \mathit{exl} \mathrel{{:}{:}} (a \times b) \leadsto r] 在两支嵌入上的复合，可以直接得到 stem:[(h \circ \mathit{exl}) \circ \mathit{inl} = h] 与 stem:[(h \circ \mathit{exl}) \circ \mathit{inr} = 0]，从而
+
+++++
+\begin{equation}\label{eq:cont-exl}
+(\circ\,\mathit{exl})\,h = h \circ \mathit{exl} = h \mathbin{\triangledown} 0 = \mathit{join}\,(h, 0) = (\mathit{join} \circ \mathit{inl})\,h
+\end{equation}
+++++
+
+对称地有 stem:[(\circ\,\mathit{exr})\,h = 0 \mathbin{\triangledown} h = (\mathit{join} \circ \mathit{inr})\,h]。再看 fork 运算：设 stem:[p \mathrel{{:}{:}} a \leadsto c]、stem:[q \mathrel{{:}{:}} a \leadsto d]，记 stem:[f = (\circ\,p)] 与 stem:[g = (\circ\,q)]。对任意 stem:[h \mathrel{{:}{:}} (c \times d) \leadsto r]，利用 biproduct 的恒等分解与线性复合对加法的分配律：
+
+++++
+\begin{equation}\label{eq:cont-fork}
+\begin{aligned}
+(\circ\,(p \mathbin{\triangle} q))\,h
+&= h \circ (\mathit{inl} \circ \mathit{exl} + \mathit{inr} \circ \mathit{exr}) \circ (p \mathbin{\triangle} q) \\
+&= (h \circ \mathit{inl}) \circ p + (h \circ \mathit{inr}) \circ q \\
+&= f\,(h \circ \mathit{inl}) + g\,(h \circ \mathit{inr}) \\
+&= \bigl((f \mathbin{\triangledown} g) \circ \mathit{unjoin}\bigr)\,h
+\end{aligned}
+\end{equation}
+++++
+
+这里需要辨清 \eqref{eq:cont-exl} 与 \eqref{eq:cont-fork} 右端每个符号所属范畴：stem:[\mathit{join}] 与 stem:[\mathit{unjoin}] 来自底层范畴的 `Cocartesian` 结构，外层 stem:[\mathit{inl}\,h = (h, 0)]、stem:[\mathit{inr}\,h = (0, h)] 与 stem:[(f \mathbin{\triangledown} g)\,(h_1, h_2) = f\,h_1 + g\,h_2] 则作用在由 hom-space（即 stem:[x \leadsto r] 构成的线性空间）组成的可加函数范畴 stem:[(\to^{ + })] 上，依赖 hom-space 自身的加法与零元。需要补充说明，原演讲幻灯片第 26 页将该实例约束简写为 stem:[\mathrm{Cartesian}\;(\leadsto) \Rightarrow \mathrm{Cartesian}\;\mathrm{Cont}^r_{(\leadsto)}] cite:[elliott2018simple]；这在底层范畴默认为线性 biproduct 范畴（同时是 `Cartesian` 与 `Cocartesian`，且 hom-space 可加）时自然成立，但就实现本身而言，`Cartesian` stem:[\mathrm{Cont}^r_{(\leadsto)}] 真正调用的底层接口是 `Cocartesian` stem:[(\leadsto)] 与 hom-space 的加法结构。
+
+接着推导 `Cocartesian` 实例。对任意 stem:[h \mathrel{{:}{:}} (a \times b) \leadsto r]，由 stem:[\mathit{unjoin}] 的定义直接得到 stem:[(\circ\,\mathit{inl})\,h = h \circ \mathit{inl} = (\mathit{exl} \circ \mathit{unjoin})\,h] 与 stem:[(\circ\,\mathit{inr})\,h = (\mathit{exr} \circ \mathit{unjoin})\,h]。对 stem:[p \mathrel{{:}{:}} a \leadsto c]、stem:[q \mathrel{{:}{:}} b \leadsto c]（仍记 stem:[f = (\circ\,p)]、stem:[g = (\circ\,q)]）以及 stem:[h \mathrel{{:}{:}} c \leadsto r]，由底层余积的泛性质，后复合对 stem:[\triangledown] 分配：
+
+[stem]
+++++
+(\circ\,(p \mathbin{\triangledown} q))\,h
+= h \circ (p \mathbin{\triangledown} q)
+= (h \circ p) \mathbin{\triangledown} (h \circ q)
+= \mathit{join}\,(f\,h, g\,h)
+= \bigl(\mathit{join} \circ (f \mathbin{\triangle} g)\bigr)\,h
+++++
+
+此处的 stem:[\mathit{exl}]、stem:[\mathit{exr}] 与 stem:[\triangle] 都是普通函数范畴 stem:[(\to)] 上的标准积操作，因此 `Cocartesian` stem:[\mathrm{Cont}^r_{(\leadsto)}] 只依赖 `Cocartesian` stem:[(\leadsto)]，甚至不需要 hom-space 的加法结构。
+
+最后看 `ScalarCat` 实例。设标量 stem:[u \mathrel{{:}{:}} s]，对任意线性 continuation stem:[h \mathrel{{:}{:}} s \leadsto r] 与输入 stem:[x \mathrel{{:}{:}} s]，由 stem:[h] 的齐次性有：
+
+[stem]
+++++
+(h \circ \mathit{scale}\,u)\,x = h\,(u \cdot x) = u \cdot (h\,x) = (\mathit{scale}\,u\,h)\,x
+++++
+
+也就是说，先用标量 stem:[u] 缩放输入再交给线性映射 stem:[h]，等价于直接把 continuation stem:[h] 本身按标量 stem:[u] 数乘。这里需要区分两种实现路径：如果直接调用底层范畴的 `ScalarCat` 实例，应写作 stem:[\mathrm{Cont}\,(\circ\,\mathit{scale}\,u)]；而下方实例表沿用原演讲幻灯片的写法 stem:[\mathrm{Cont}\,(\mathit{scale}\,u)]，内层 stem:[\mathit{scale}\,u \mathrel{{:}{:}} (s \leadsto r) \to (s \leadsto r)] 调用的是 hom-space stem:[s \leadsto r] 作为 stem:[s]-向量空间的数乘运算——采用矩阵表示时，就是把 continuation 矩阵的每个元素同乘 stem:[u]。
+
+汇集上述结果，continuation 范畴的四个实例只有十余行（其中 stem:[\mathit{inNew2}] 与前文一样，将二元运算提升到 `newtype` 内部）：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{instance}\; &\mathrm{Category}\;(\leadsto) \Rightarrow \mathrm{Category}\;\mathrm{Cont}^r_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{id} = \mathrm{Cont}\,\mathit{id} \\
+&\mathrm{Cont}\,g \circ \mathrm{Cont}\,f = \mathrm{Cont}\;(f \circ g) \\[4pt]
+\mathbf{instance}\; &\mathrm{Cocartesian}\;(\leadsto)\;(\text{with additive hom-spaces}) \Rightarrow \mathrm{Cartesian}\;\mathrm{Cont}^r_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{exl} = \mathrm{Cont}\;(\mathit{join} \circ \mathit{inl}) \\
+&\mathit{exr} = \mathrm{Cont}\;(\mathit{join} \circ \mathit{inr}) \\
+&(\mathbin{\triangle}) = \mathit{inNew2}\;(\lambda f\;g \to (f \mathbin{\triangledown} g) \circ \mathit{unjoin}) \\[4pt]
+\mathbf{instance}\; &\mathrm{Cocartesian}\;(\leadsto) \Rightarrow \mathrm{Cocartesian}\;\mathrm{Cont}^r_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{inl} = \mathrm{Cont}\;(\mathit{exl} \circ \mathit{unjoin}) \\
+&\mathit{inr} = \mathrm{Cont}\;(\mathit{exr} \circ \mathit{unjoin}) \\
+&(\mathbin{\triangledown}) = \mathit{inNew2}\;(\lambda f\;g \to \mathit{join} \circ (f \mathbin{\triangle} g)) \\[4pt]
+\mathbf{instance}\; &\mathrm{ScalarCat}\;(\leadsto)\;s\;(\text{with } s\text{-scaling on hom-spaces}) \Rightarrow \mathrm{ScalarCat}\;\mathrm{Cont}^r_{(\leadsto)}\;s\;\mathbf{where} \\
+&\mathit{scale}\,u = \mathrm{Cont}\;(\mathit{scale}\,u)
+\end{aligned}
+++++
+
+将这一与微分无关的通用库组件套在广义矩阵 stem:[M_s] 外面，再代入上一节的参数化自动微分 stem:[D_{(\leadsto)}]，反向模式自动微分就只剩一个类型表达式：
+
+[stem]
+++++
+D_{\mathrm{Cont}^r_{M_s}}
+++++
+
+Elliott 将这一页幻灯片称作“reverse-mode AD without tears”：不需要计算图、可变 tape、状态回写或手工维护的偏导数表，原本令反向模式实现显得繁杂的机制，全部归结进了可复用的 continuation 范畴 cite:[elliott2018simple]。
+
+=== 向量空间对偶与反向传播
+
+机器学习梯度优化中，最终输出类型 stem:[r] 通常不是任意向量空间，而是底层标量域 stem:[s]（即目标维度为 stem:[1]）。此时 stem:[\mathrm{Cont}^s_{(\multimap)}\,a\,b] 将线性映射 stem:[a \multimap b] 表示为 stem:[(b \multimap s) \to (a \multimap s)]。
+
+形如 stem:[v \multimap s] 的对象是从标量域 stem:[s] 上的向量空间 stem:[v] 映到 stem:[s] 的线性泛函，也就是线性代数中的**对偶向量**（dual vector，即前文提到的 covector）。当 stem:[v] 是配备内积的有限维实向量空间（例如由标量 stem:[s] 与有限积 stem:[\times] 归纳构造的坐标空间）时，Riesz 表示定理给出同构：
+
+[stem]
+++++
+(v \multimap s) \cong v
+++++
+
+每个线性泛函 stem:[f \mathrel{{:}{:}} v \multimap s] 都唯一对应一个向量 stem:[w \mathrel{{:}{:}} v]，使 stem:[f] 恰好是与 stem:[w] 做内积的线性映射 stem:[\mathit{dot}\,w]（即 stem:[(\mathit{dot}\,w)\,x = \langle w, x \rangle]）。这一同构由一对互逆的线性映射见证：
+
+[stem]
+++++
+\mathit{dot} :: v \to (v \multimap s), \qquad \mathit{dot}^{-1} :: (v \multimap s) \to v
+++++
+
+在两类基本空间构造上，stem:[\mathit{dot}] 的形式都非常直接：
+
+* 标量空间 stem:[v = s] 上，stem:[\mathit{dot}\,w = \mathit{scale}\,w]（将 stem:[x] 映为 stem:[w \cdot x]），逆映射满足 stem:[\mathit{dot}^{-1}\,f = f\,1]。特别地，stem:[\mathit{dot}\,1 = \mathit{id} \mathrel{{:}{:}} s \multimap s]，因此 stem:[\mathit{dot}^{-1}\,\mathit{id} = 1]。
+* 积空间 stem:[v = a \times b] 上，内积按分量相加，stem:[\langle (w_1, w_2), (x_1, x_2) \rangle = \langle w_1, x_1 \rangle + \langle w_2, x_2 \rangle]，写成线性映射就是 stem:[\mathit{dot}\,(w_1, w_2) = \mathit{dot}\,w_1 \mathbin{\triangledown} \mathit{dot}\,w_2 = \mathit{join}\,(\mathit{dot}\,w_1, \mathit{dot}\,w_2)]。
+
+沿着这一同构把 continuation 表示再化简一步，就得到一条完整的表示链：
+
+[stem]
+++++
+(a \multimap b) \;\xrightarrow{\;\mathit{cont}\;}\; \bigl((b \multimap s) \to (a \multimap s)\bigr) \;\cong\; (b \to a)
+++++
+
+由于 stem:[\mathit{dot}]、stem:[\mathit{dot}^{-1}] 与 continuation 映射 stem:[\lambda h \to h \circ p] 都是线性（可加）映射，复合得到的函数 stem:[b \to a] 同样线性，可抽象为底层范畴 stem:[(\leadsto)] 中的反向态射 stem:[b \leadsto a]。据此定义**对偶范畴**（反范畴在 biproduct 结构下的特化）以及从 stem:[\mathrm{Cont}^s_{(\leadsto)}] 到 stem:[\mathrm{Dual}_{(\leadsto)}] 的同态映射：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{newtype}\; &\mathrm{Dual}_{(\leadsto)}\,a\,b = \mathrm{Dual}\;(b \leadsto a) \\
+\mathit{asDual} ::{} &\mathrm{Cont}^s_{(\leadsto)}\,a\,b \to \mathrm{Dual}_{(\leadsto)}\,a\,b \\
+\mathit{asDual}\;(\mathrm{Cont}\,f) ={} &\mathrm{Dual}\;(\mathit{dot}^{-1} \circ f \circ \mathit{dot})
+\end{aligned}
+++++
+
+这样一来，提取梯度只需要一步求值。对标量值函数 stem:[\varphi \mathrel{{:}{:}} a \to s]，点 stem:[x] 处的导数经 stem:[\mathrm{Cont}^s] 封装为 stem:[\mathrm{Cont}\,(\circ\,\mathcal{D}\varphi\,x)]，经 stem:[\mathit{asDual}] 转换为反向线性映射 stem:[g = \mathit{dot}^{-1} \circ (\circ\,\mathcal{D}\varphi\,x) \circ \mathit{dot} \mathrel{{:}{:}} s \leadsto a]。向 stem:[g] 传入标量 stem:[1 \mathrel{{:}{:}} s]，利用 stem:[\mathit{dot}\,1 = \mathit{id}]，一次反向遍历直接返回整个梯度向量：
+
+[stem]
+++++
+g\,1 = \mathit{dot}^{-1}\bigl((\mathit{dot}\,1) \circ \mathcal{D}\varphi\,x\bigr)
+= \mathit{dot}^{-1}(\mathit{id} \circ \mathcal{D}\varphi\,x)
+= \mathit{dot}^{-1}(\mathcal{D}\varphi\,x) = \nabla\varphi(x)
+++++
+
+现在最后一次应用“代数求解游戏”：要求 stem:[\mathit{asDual}] 保持 `Category`、`Cartesian`、`Cocartesian` 与 `ScalarCat` 结构，解出 stem:[\mathrm{Dual}_{(\leadsto)}] 的四个实例。利用 stem:[\mathit{dot}] 与 stem:[\mathit{dot}^{-1}] 互逆以及积空间公式 stem:[\mathit{dot}\,(w_1, w_2) = \mathit{join}\,(\mathit{dot}\,w_1, \mathit{dot}\,w_2)]，推导中所有 stem:[\mathit{join}]、stem:[\mathit{unjoin}] 与 stem:[\mathit{dot}] 都会两两抵消：
+
+* **`Category`**：stem:[\mathit{dot}^{-1} \circ \mathit{id} \circ \mathit{dot} = \mathit{id}]；对复合，stem:[\mathit{dot}^{-1} \circ f \circ g \circ \mathit{dot} = (\mathit{dot}^{-1} \circ f \circ \mathit{dot}) \circ (\mathit{dot}^{-1} \circ g \circ \mathit{dot})]，因此恒等态射仍然是 stem:[\mathrm{Dual}\,\mathit{id}]，复合是反序复合 stem:[\mathit{inNew2}\,(\mathit{flip}\,(\circ))]。
+* **`Cartesian`（由底层 `Cocartesian` 导出）**：将 stem:[\mathit{asDual}\,(\mathrm{Cont}\,(\mathit{join} \circ \mathit{inl}))] 内部函数作用于任意 stem:[w \mathrel{{:}{:}} a]，由 stem:[\mathit{dot}\,0 = 0] 可得：
++
+[stem]
+++++
+(\mathit{dot}^{-1} \circ \mathit{join} \circ \mathit{inl} \circ \mathit{dot})\,w
+= \mathit{dot}^{-1}\bigl(\mathit{join}\,(\mathit{dot}\,w, \mathit{dot}\,0)\bigr)
+= \mathit{dot}^{-1}\bigl(\mathit{dot}\,(w, 0)\bigr)
+= (w, 0) = \mathit{inl}\,w
+++++
++
+因此 stem:[\mathit{exl} = \mathrm{Dual}\,\mathit{inl}]，对称地有 stem:[\mathit{exr} = \mathrm{Dual}\,\mathit{inr}]。再看 stem:[\mathit{asDual}\,(\mathrm{Cont}\,f \mathbin{\triangle} \mathrm{Cont}\,g)]，记 stem:[f' = \mathit{dot}^{-1} \circ f \circ \mathit{dot}]、stem:[g' = \mathit{dot}^{-1} \circ g \circ \mathit{dot}]，作用于 stem:[(w_1, w_2) \mathrel{{:}{:}} c \times d]：
++
+[stem]
+++++
+\begin{aligned}
+\bigl(\mathit{dot}^{-1} \circ (f \mathbin{\triangledown} g) \circ \mathit{unjoin} \circ \mathit{dot}\bigr)\,(w_1, w_2)
+&= \mathit{dot}^{-1}\bigl((f \mathbin{\triangledown} g)\,(\mathit{dot}\,w_1, \mathit{dot}\,w_2)\bigr) \\
+&= \mathit{dot}^{-1}\bigl(f\,(\mathit{dot}\,w_1) + g\,(\mathit{dot}\,w_2)\bigr) \\
+&= f'\,w_1 + g'\,w_2 = (f' \mathbin{\triangledown} g')\,(w_1, w_2)
+\end{aligned}
+++++
++
+所以 stem:[(\mathbin{\triangle}) = \mathit{inNew2}\,(\mathbin{\triangledown})]。
+* **`Cocartesian`（由底层 `Cartesian` 导出）**：对 stem:[(w_1, w_2) \mathrel{{:}{:}} a \times b]，stem:[(\mathit{dot}^{-1} \circ \mathit{exl} \circ \mathit{unjoin} \circ \mathit{dot})\,(w_1, w_2) = \mathit{dot}^{-1}\,(\mathit{dot}\,w_1) = w_1 = \mathit{exl}\,(w_1, w_2)]，所以 stem:[\mathit{inl} = \mathrm{Dual}\,\mathit{exl}]、stem:[\mathit{inr} = \mathrm{Dual}\,\mathit{exr}]。对 stem:[w \mathrel{{:}{:}} c]，
++
+[stem]
+++++
+\bigl(\mathit{dot}^{-1} \circ \mathit{join} \circ (f \mathbin{\triangle} g) \circ \mathit{dot}\bigr)\,w
+= \mathit{dot}^{-1}\bigl(\mathit{join}\,(\mathit{dot}\,(f'\,w), \mathit{dot}\,(g'\,w))\bigr)
+= (f'\,w, g'\,w) = (f' \mathbin{\triangle} g')\,w
+++++
++
+所以 stem:[(\mathbin{\triangledown}) = \mathit{inNew2}\,(\mathbin{\triangle})]。
+* **`ScalarCat`**：因为 stem:[\mathit{dot}] 是线性的，满足 stem:[\mathit{scale}\,u\,(\mathit{dot}\,w) = \mathit{dot}\,(\mathit{scale}\,u\,w)]，两端作用 stem:[\mathit{dot}^{-1}] 直接得到 stem:[\mathit{scale}\,u = \mathrm{Dual}\,(\mathit{scale}\,u)]。
+
+解出的结果只用到抽象范畴原语，因此不仅适用于线性函数，也直接推广到任意满足对应 typeclass 的范畴 stem:[(\leadsto)]，并且恰好将 `Cartesian` 与 `Cocartesian` 彼此对调：
+
+[stem]
+++++
+\begin{aligned}
+\mathbf{instance}\; &\mathrm{Category}\;(\leadsto) \Rightarrow \mathrm{Category}\;\mathrm{Dual}_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{id} = \mathrm{Dual}\,\mathit{id} \\
+&(\circ) = \mathit{inNew2}\;(\mathit{flip}\,(\circ)) \\[4pt]
+\mathbf{instance}\; &\mathrm{Cocartesian}\;(\leadsto) \Rightarrow \mathrm{Cartesian}\;\mathrm{Dual}_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{exl} = \mathrm{Dual}\,\mathit{inl} \\
+&\mathit{exr} = \mathrm{Dual}\,\mathit{inr} \\
+&(\mathbin{\triangle}) = \mathit{inNew2}\;(\mathbin{\triangledown}) \\[4pt]
+\mathbf{instance}\; &\mathrm{Cartesian}\;(\leadsto) \Rightarrow \mathrm{Cocartesian}\;\mathrm{Dual}_{(\leadsto)}\;\mathbf{where} \\
+&\mathit{inl} = \mathrm{Dual}\,\mathit{exl} \\
+&\mathit{inr} = \mathrm{Dual}\,\mathit{exr} \\
+&(\mathbin{\triangledown}) = \mathit{inNew2}\;(\mathbin{\triangle}) \\[4pt]
+\mathbf{instance}\; &\mathrm{ScalarCat}\;(\leadsto)\;s \Rightarrow \mathrm{ScalarCat}\;\mathrm{Dual}_{(\leadsto)}\;s\;\mathbf{where} \\
+&\mathit{scale}\,u = \mathrm{Dual}\;(\mathit{scale}\,u)
+\end{aligned}
+++++
+
+问答环节中，有听众提出一个问题：既然 stem:[\mathrm{Dual}] 颠倒了箭头方向，为什么 stem:[\mathit{scale}\,u] 的对偶仍然是 stem:[\mathit{scale}\,u]，而不是取倒数 stem:[\mathit{scale}\,(1/u)]？原因在于对偶不是求逆，在矩阵语境下对应的是转置。对照上一节的矩阵构建原语：stem:[\mathit{scale}\,u] 构造 stem:[1 \times 1] 矩阵，stem:[\triangledown] 表示横向拼接，stem:[\triangle] 表示纵向拼接。stem:[\mathrm{Dual}] 所做的全部操作——反转复合顺序（stem:[(BA)^\intercal = A^\intercal B^\intercal]）、互换横向与纵向拼接（stem:[\triangledown] 与 stem:[\triangle] 互换）、保持 stem:[1 \times 1] 块不变（stem:[\mathit{scale}\,u] 不变）——恰好完整刻画了分块矩阵的转置（从实内积的伴随定义 stem:[\langle A x, y \rangle = \langle x, A^\intercal y \rangle] 看，实数乘法满足 stem:[\langle u x, y \rangle = \langle x, u y \rangle]，数乘算子本就自伴）。不过 Elliott 强调，不能倒果为因地用“stem:[1 \times 1] 矩阵的转置等于自身”来解释 stem:[\mathit{scale}] 不变，因为这种说法没有说明矩阵转置为何要这样定义，也没有说明转置与线性映射的关系。更底层的概念是 continuation 与向量空间对偶，矩阵转置只是这一对偶构造在坐标矩阵下的表现。用他的原话说：“transposition is about duality, not duality is about transposition”cite:[elliott2018simple]。
+
+现在，把可加函数范畴 stem:[(\to^{ + })] 直接放进 stem:[\mathrm{Dual}]，再代入参数化自动微分 stem:[D_{(\leadsto)}]，就得到了神经网络训练所依赖的**反向传播**：
+
+[stem]
+++++
+D_{\mathrm{Dual}_{(\to^{ + })}}
+++++
+
+相比需要 stem:[n] 遍 one-hot 采样的 stem:[D_{(\to^{ + })}] 和仍依赖矩阵表示的 stem:[D_{\mathrm{Cont}^r_{M_s}}]，stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 彻底省去了矩阵构造：只需传入单个标量 stem:[1]，一次反向遍历即可直接算出完整的 stem:[n] 维梯度向量，全程不需要矩阵、计算图、可变状态或手工偏导数。
+
+=== 具体推演：从 `add` 到 `magSqr`
+
+下面用两个具体例子追踪 stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 的求值过程。为行文紧凑，下文在 stem:[\mathrm{Dual}_{(\to^{ + })}] 中将 stem:[\mathrm{Dual}\,(\mathrm{AddFun}\,f)] 简记为 stem:[\mathrm{Dual}\,f]。
+
+先看最简单的加法 stem:[\mathit{add} \mathrel{{:}{:}} s \times s \to s]。在线性态射词汇中，stem:[\mathit{add} = \mathit{id} \mathbin{\triangledown} \mathit{id}]，因为 stem:[(\mathit{id} \mathbin{\triangledown} \mathit{id})\,(x, y) = x + y]。将其解释到 stem:[\mathrm{Dual}_{(\to^{ + })}]：stem:[\mathit{id}] 对应 stem:[\mathrm{Dual}\,\mathit{id}]，余积运算 stem:[\triangledown] 翻转为积运算 stem:[\triangle]，于是
+
+[stem]
+++++
+\mathit{add}_{\mathrm{Dual}_{(\to^{ + })}} = \mathrm{Dual}\,\mathit{id} \mathbin{\triangledown} \mathrm{Dual}\,\mathit{id} = \mathrm{Dual}\,(\mathit{id} \mathbin{\triangle} \mathit{id}) = \mathrm{Dual}\,(\lambda \mathit{ds} \to (\mathit{ds}, \mathit{ds}))
+++++
+
+由于 stem:[\mathit{add}] 是线性函数，由 stem:[\mathit{linearD}] 可知 stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 对 stem:[\mathit{add}] 的解释为
+
+[stem]
+++++
+(x, y) \longmapsto \bigl(x + y,\; \mathrm{Dual}\,(\lambda \mathit{ds} \to (\mathit{ds}, \mathit{ds}))\bigr)
+++++
+
+如 <<fig:add-rad>>(a) 所示，前向部分算出原值 stem:[x + y]，反向对偶函数接收下游传来的灵敏度（伴随梯度）stem:[\mathit{ds}]，原样复制一份送回两个输入端，输出 stem:[(\mathit{ds}, \mathit{ds})]。如果 stem:[\mathit{add}] 是顶层标量函数，要求梯度只需将这一对偶函数作用于 stem:[1.0]，闭包随之消去，直接返回原值与梯度对 stem:[(x + y, (1.0, 1.0))] cite:[elliott2018simple]（见 <<fig:add-rad>>(b)）。
+
+[[fig:add-rad]]
+.`add` 在反向模式 stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 中的两种形式：(a) 未求值的对偶函数与 (b) 传入 stem:[1.0] 后的对偶向量（对应原演讲幻灯片第 34–35 页）
+image::simple-essence-of-automatic-differentiation/diagram-2.svg[add 反向模式对偶函数与对偶向量对照图, align=center]
+
+回到前面讨论过的 stem:[\mathit{magSqr}\,(a, b) = a^2 + b^2]，我们来手算 stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 上的每一步推演。沿用前文为 `magSqr` 给出的模块化范畴形式 stem:[\mathit{magSqr} = \mathit{add} \circ \bigl((\mathit{sqr} \circ \mathit{exl}) \mathbin{\triangle} (\mathit{sqr} \circ \mathit{exr})\bigr)]，其中 stem:[\mathit{sqr} = \mathit{mul} \circ (\mathit{id} \mathbin{\triangle} \mathit{id})]。先列出基础原语在 stem:[\mathrm{Dual}_{(\to^{ + })}] 中的导数箭头：
+
+* stem:[\mathit{id}]：stem:[\mathrm{Dual}\,(\lambda w \to w)]；
+* stem:[\mathit{exl}] 与 stem:[\mathit{exr}]：分别对偶化为 stem:[\mathrm{Dual}\,\mathit{inl} = \mathrm{Dual}\,(\lambda \mathit{du} \to (\mathit{du}, 0))] 与 stem:[\mathrm{Dual}\,\mathit{inr} = \mathrm{Dual}\,(\lambda \mathit{dv} \to (0, \mathit{dv}))]；
+* stem:[\mathit{add}]：如上所示，stem:[\mathrm{Dual}\,(\lambda \mathit{ds} \to (\mathit{ds}, \mathit{ds}))]；
+* stem:[\mathit{mul}] 在点 stem:[(x, y)] 处的线性导数由 \eqref{eq:mul-abstract} 给出，为 stem:[\mathit{scale}\,y \mathbin{\triangledown} \mathit{scale}\,x]；在 stem:[\mathrm{Dual}_{(\to^{ + })}] 中 stem:[\triangledown] 变为 stem:[\triangle]、stem:[\mathit{scale}] 不变，所以对应反向箭头 stem:[\mathrm{Dual}\,(\lambda \mathit{dz} \to (y \cdot \mathit{dz},\; x \cdot \mathit{dz}))]。
+
+现在在输入 stem:[(a, b)] 处逐步求值：
+
+. **求 stem:[\mathit{sqr} = \mathit{mul} \circ (\mathit{id} \mathbin{\triangle} \mathit{id})] 在单变量 stem:[x] 处的值与导数**。先算复制映射 stem:[\mathit{id} \mathbin{\triangle} \mathit{id}]：原值为 stem:[(x, x)]；导数按 stem:[(\mathbin{\triangle}) = \mathit{inNew2}\,(\mathbin{\triangledown})] 组合，得到 stem:[\mathrm{Dual}\,(\mathit{id} \mathbin{\triangledown} \mathit{id}) = \mathrm{Dual}\,(\lambda (p, q) \to p + q)]。再与 stem:[\mathit{mul}] 在 stem:[(x, x)] 处的原值 stem:[x^2] 及导数 stem:[\mathrm{Dual}\,(\lambda \mathit{dz} \to (x \cdot \mathit{dz}, x \cdot \mathit{dz}))] 复合，按 stem:[\mathrm{Dual}] 的反序复合规则得到：
++
+[stem]
+++++
+\mathrm{Dual}\,(\lambda \mathit{dz} \to (x \cdot \mathit{dz},\; x \cdot \mathit{dz})) \circ \mathrm{Dual}\,(\lambda (p, q) \to p + q)
+= \mathrm{Dual}\,(\lambda \mathit{dz} \to x \cdot \mathit{dz} + x \cdot \mathit{dz})
+= \mathrm{Dual}\,(\lambda \mathit{dz} \to 2x \cdot \mathit{dz})
+++++
++
+因此 stem:[\mathit{sqr}] 在 stem:[x] 处返回 stem:[(x^2,\; \mathrm{Dual}\,(\lambda \mathit{dz} \to 2x \cdot \mathit{dz}))]。
+
+. **求左右分支 stem:[\mathit{sqr} \circ \mathit{exl}] 与 stem:[\mathit{sqr} \circ \mathit{exr}]**。对左分支，stem:[\mathit{exl}] 返回 stem:[(a,\; \mathrm{Dual}\,(\lambda \mathit{du} \to (\mathit{du}, 0)))]，与 stem:[\mathit{sqr}] 在 stem:[a] 处的结果反序复合，得到原值 stem:[a^2] 与导数：
++
+[stem]
+++++
+\mathrm{Dual}\,(\lambda \mathit{dz}_1 \to 2a \cdot \mathit{dz}_1) \circ \mathrm{Dual}\,(\lambda \mathit{du} \to (\mathit{du}, 0))
+= \mathrm{Dual}\,(\lambda \mathit{dz}_1 \to (2a \cdot \mathit{dz}_1,\; 0))
+++++
++
+对称地，右分支 stem:[\mathit{sqr} \circ \mathit{exr}] 返回原值 stem:[b^2] 与导数 stem:[\mathrm{Dual}\,(\lambda \mathit{dz}_2 \to (0,\; 2b \cdot \mathit{dz}_2))]。如果改用前文内联展开的形式 stem:[\mathit{mul} \circ (\mathit{exl} \mathbin{\triangle} \mathit{exl})]，stem:[\mathit{exl} \mathbin{\triangle} \mathit{exl}] 对偶化为 stem:[\lambda (p, q) \to (p + q, 0)]，与 stem:[\mathit{mul}] 复合后得到完全相同的结果。
+
+. **合并两支 fork stem:[(\mathit{sqr} \circ \mathit{exl}) \mathbin{\triangle} (\mathit{sqr} \circ \mathit{exr})]**。原值为 stem:[(a^2, b^2)]；两个反向导数按 stem:[(\mathbin{\triangle}) = \mathit{inNew2}\,(\mathbin{\triangledown})] 合并，对偶输入 stem:[(\mathit{dz}_1, \mathit{dz}_2)] 分别经过两支后再按分量相加：
++
+[stem]
+++++
+\mathrm{Dual}\,\bigl(\lambda (\mathit{dz}_1, \mathit{dz}_2) \to (2a \cdot \mathit{dz}_1, 0) + (0, 2b \cdot \mathit{dz}_2)\bigr)
+= \mathrm{Dual}\,\bigl(\lambda (\mathit{dz}_1, \mathit{dz}_2) \to (2a \cdot \mathit{dz}_1,\; 2b \cdot \mathit{dz}_2)\bigr)
+++++
+
+. **复合 stem:[\mathit{add}] 并输入 stem:[1]**。在 stem:[(a^2, b^2)] 处后复合 stem:[\mathit{add}]，原值变为 stem:[a^2 + b^2]，反向导数按反序复合把 stem:[\lambda \mathit{ds} \to (\mathit{ds}, \mathit{ds})] 接在前端：
++
+[stem]
+++++
+\mathrm{Dual}\,(\lambda \mathit{ds} \to (\mathit{ds}, \mathit{ds}))
+\circ \mathrm{Dual}\,\bigl(\lambda (\mathit{dz}_1, \mathit{dz}_2) \to (2a \cdot \mathit{dz}_1,\; 2b \cdot \mathit{dz}_2)\bigr)
+= \mathrm{Dual}\,\bigl(\lambda \mathit{ds} \to (2a \cdot \mathit{ds},\; 2b \cdot \mathit{ds})\bigr)
+++++
++
+将这一反向函数作用于 stem:[1]，一次反向遍历就得到原值与完整梯度 stem:[(a^2 + b^2,\; (2a, 2b))]。
+
+回顾这四步推演，传统反向传播教程中需要单独记忆的几条经验规则都有了清晰的代数来源：前向计算中的变量复用（stem:[\mathit{id} \mathbin{\triangle} \mathit{id}]）与分支扇出（stem:[\triangle]）在反向阶段自动变成梯度累加（stem:[\triangledown]）；前向加法（stem:[\mathit{id} \mathbin{\triangledown} \mathit{id}]）在反向阶段自动变成梯度广播（stem:[\mathit{id} \mathbin{\triangle} \mathit{id}]）；前向投影（stem:[\mathit{exl}]、stem:[\mathit{exr}]）在反向阶段自动变成补零嵌入（stem:[\mathit{inl}]、stem:[\mathit{inr}]），把各分支贡献准确送回各自对应的坐标位置。
+
+至此，stem:[D_{(\to^{ + })}]、stem:[D_{M_s}]、stem:[D_{\mathrm{Cont}^r_{M_s}}] 与 stem:[D_{\mathrm{Dual}_{(\to^{ + })}}] 统一为同一套范畴微分规范的四个实例。撇开具体的矩阵、计算图与可变状态，改用抽象线性映射与保结构同态来刻画微分，换来了清晰的模块分解、静态类型安全与构造即正确；代价则是需要静态类型宿主语言与编译器辅助的范畴翻译（例如 Compiling to Categories cite:[elliott2017compiling]），并且在处理 sum types 与高阶函数等语言特性时仍面临额外约束。面向固定算子的工程训练框架中，显式计算图与 tape 依然直接实用；而如果需要统一理解不同微分模式的联系并在类型层面保证正确性，这套代数视角提供了直接可验证的基础。
+
+== 参考文献
+
+bibliography::[]
